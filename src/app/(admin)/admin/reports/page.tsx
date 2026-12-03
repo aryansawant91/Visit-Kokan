@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { downloadExcelWorkbook } from "@/lib/excelExport";
 import {
   BarChart3,
   TrendingUp,
@@ -504,53 +505,60 @@ export default function AdminReportsPage() {
     return buckets;
   }, [filteredOrders, period]);
 
-  // One-click CSV Export of authentic live records
+  // One-click Excel (.xlsx) Export of authentic live records
   const handleExportCSV = () => {
     if (filteredOrders.length === 0) {
       toast.error("No live data to export in the selected period.");
       return;
     }
 
-    let csv = `VISIT KOKAN - LIVE EXECUTIVE BUSINESS & EXPEDITIONS REPORT\n`;
-    csv += `Export Generated:,${new Date().toLocaleString("en-IN")},Selected Timeframe:,${period.toUpperCase()}\n`;
-    csv += `Live Orders Evaluated:,${filteredOrders.length},Live Expense Records:,${filteredExpenses.length}\n\n`;
+    const kpiRows: (string | number)[][] = [
+      ["VISIT KOKAN - LIVE EXECUTIVE BUSINESS & EXPEDITIONS REPORT"],
+      ["Export Generated", new Date().toLocaleString("en-IN"), "Selected Timeframe", period.toUpperCase()],
+      ["Live Orders Evaluated", filteredOrders.length, "Live Expense Records", filteredExpenses.length],
+      [],
+      ["EXECUTIVE KPI SUMMARY (LIVE DATA)", "Live Value"],
+      ["Gross Booking Volume (INR)", metrics.grossVolume],
+      ["Trek Expeditions Revenue (INR)", metrics.trekRevenue],
+      ["Artisan Shop Revenue (INR)", metrics.productRevenue],
+      ["Online Advance Realized (Razorpay/UPI) (INR)", metrics.onlineAdvanceRealized],
+      ["Base Village Cash Realized (INR)", metrics.cashCollectedRealized],
+      ["Cash Remaining / Outstanding (INR)", metrics.cashDue],
+      ["Total Net Realized Receipts (INR)", metrics.totalRealizedReceipts],
+      ["Total Live Expenses (INR)", metrics.totalExpenses],
+      ["Net Operating Profit (INR)", metrics.netProfit],
+      ["Operating Margin (%)", `${metrics.operatingMarginPercent}%`],
+      ["Total Trekkers Hosted (Pax)", metrics.totalTrekkers],
+      ["Confirmed Paid Orders", metrics.confirmedCount],
+      ["Average Order Value (INR)", metrics.averageOrderValue],
+      ["Repeat Trekker Loyalty Rate (%)", `${metrics.repeatRate}%`],
+    ];
 
-    csv += `1. EXECUTIVE KPI SUMMARY (LIVE DATA)\n`;
-    csv += `Metric,Live Value (INR)\n`;
-    csv += `Gross Booking Volume,${metrics.grossVolume}\n`;
-    csv += `Trek Expeditions Revenue,${metrics.trekRevenue}\n`;
-    csv += `Artisan Shop Revenue,${metrics.productRevenue}\n`;
-    csv += `Online Advance Realized (Razorpay/UPI),${metrics.onlineAdvanceRealized}\n`;
-    csv += `Base Village Cash Realized,${metrics.cashCollectedRealized}\n`;
-    csv += `Cash Remaining / Outstanding,${metrics.cashDue}\n`;
-    csv += `Total Net Realized Receipts,${metrics.totalRealizedReceipts}\n`;
-    csv += `Total Live Expenses,${metrics.totalExpenses}\n`;
-    csv += `Net Operating Profit,${metrics.netProfit}\n`;
-    csv += `Operating Margin (%),${metrics.operatingMarginPercent}%\n`;
-    csv += `Total Trekkers Hosted (Pax),${metrics.totalTrekkers}\n`;
-    csv += `Confirmed Paid Orders,${metrics.confirmedCount}\n`;
-    csv += `Average Order Value,${metrics.averageOrderValue}\n`;
-    csv += `Repeat Trekker Loyalty Rate,${metrics.repeatRate}%\n\n`;
-
-    csv += `2. TREK EXPEDITIONS PERFORMANCE LEADERBOARD\n`;
-    csv += `Rank,Trek Name,Bookings,Trekkers (Pax),Gross Revenue (INR),Online Advance (INR),Cash Collected (INR),Avg Price/Pax (INR)\n`;
+    const trekRows: (string | number)[][] = [
+      ["TREK EXPEDITIONS PERFORMANCE LEADERBOARD"],
+      [],
+      [
+        "Rank",
+        "Trek Name",
+        "Bookings",
+        "Trekkers (Pax)",
+        "Gross Revenue (INR)",
+        "Online Advance (INR)",
+        "Cash Collected (INR)",
+        "Avg Price/Pax (INR)",
+      ],
+    ];
     metrics.topTreks.forEach((t, i) => {
       const avg = t.trekkers > 0 ? Math.round(t.revenue / t.trekkers) : 0;
-      csv += `${i + 1},"${t.name}",${t.bookings},${t.trekkers},${t.revenue},${t.advancePaid},${t.cashCollected},${avg}\n`;
+      trekRows.push([i + 1, t.name, t.bookings, t.trekkers, t.revenue, t.advancePaid, t.cashCollected, avg]);
     });
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute(
-      "download",
-      `VisitKokan_Live_Report_${period}_${new Date().toISOString().split("T")[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Live Executive Report exported to CSV! 📊");
+    const filename = `VisitKokan_Live_Report_${period}_${new Date().toISOString().split("T")[0]}.xlsx`;
+    downloadExcelWorkbook(filename, [
+      { name: "Executive KPIs", rows: kpiRows },
+      { name: "Trek Leaderboard", rows: trekRows },
+    ]);
+    toast.success("Live Executive Report exported to Excel (.xlsx)!");
   };
 
   const handlePrint = () => {
@@ -659,7 +667,7 @@ export default function AdminReportsPage() {
             className="px-3.5 py-2.5 bg-[#2ecc71] hover:bg-[#27ae60] text-black font-extrabold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm shadow-[#2ecc71]/20"
           >
             <FileSpreadsheet size={14} />
-            <span>Export CSV</span>
+            <span>Export Excel (.xlsx)</span>
           </button>
         </div>
       </div>

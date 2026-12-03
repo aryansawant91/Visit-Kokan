@@ -204,7 +204,7 @@ export default function VendorPendingPage() {
 
             {status === "rejected" && (
               <a
-                href="mailto:support@visitkokan.in"
+                href="mailto:konkanvisit@gmail.com"
                 className="inline-flex items-center gap-1.5 text-sm text-red-600 hover:text-red-700 font-medium mt-1 transition-colors"
               >
                 Contact support →

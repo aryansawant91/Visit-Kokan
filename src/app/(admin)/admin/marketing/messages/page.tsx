@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { SITE_URL } from "@/constants/contact";
+import { downloadExcelWorkbook } from "@/lib/excelExport";
 import {
   Send,
   Users,
@@ -445,7 +446,7 @@ Thank you for trekking with Visit Kokan! 💚`;
     toast.success(`Copied ${numbers.length} phone numbers to clipboard! 📋`);
   };
 
-  // Export audience CSV
+  // Export audience Excel (.xlsx)
   const handleExportCSV = () => {
     const target =
       selectedIds.length > 0
@@ -457,27 +458,46 @@ Thank you for trekking with Visit Kokan! 💚`;
       return;
     }
 
-    let csv = `VISIT KOKAN - UNIQUE TREKKERS MARKETING AUDIENCE\n`;
-    csv += `Export Generated:,${new Date().toLocaleString("en-IN")},Total Records:,${target.length}\n\n`;
-    csv += `#,"Name","Contact Mobile","Email","Engagement Segment","Total Treks","Trekkers Booked","Total Amount Spent (INR)","Last Trek Joined","Last Trek Date","Days Since Last Trek","All Treks History"\n`;
+    const rows: (string | number)[][] = [
+      ["VISIT KOKAN - UNIQUE TREKKERS MARKETING AUDIENCE"],
+      ["Export Generated", new Date().toLocaleString("en-IN"), "Total Records", target.length],
+      [],
+      [
+        "#",
+        "Name",
+        "Contact Mobile",
+        "Email",
+        "Engagement Segment",
+        "Total Treks",
+        "Trekkers Booked",
+        "Total Amount Spent (INR)",
+        "Last Trek Joined",
+        "Last Trek Date",
+        "Days Since Last Trek",
+        "All Treks History",
+      ],
+    ];
 
     target.forEach((t, idx) => {
-      const escape = (val: any) => `"${String(val || "").replace(/"/g, '""')}"`;
-      csv += `${idx + 1},${escape(t.name)},${escape(t.phone ? `'${t.phone}` : "N/A")},${escape(t.email || "N/A")},${escape(t.segment.toUpperCase())},${t.totalTreksCount},${t.totalTrekkersBooked},${t.totalSpent},${escape(t.lastTrekName)},${escape(t.lastTrekDate)},${t.daysSinceLastTrek},${escape(t.treks.join(" | "))}\n`;
+      rows.push([
+        idx + 1,
+        t.name,
+        t.phone || "N/A",
+        t.email || "N/A",
+        t.segment.toUpperCase(),
+        t.totalTreksCount,
+        t.totalTrekkersBooked,
+        t.totalSpent,
+        t.lastTrekName,
+        t.lastTrekDate,
+        t.daysSinceLastTrek,
+        t.treks.join(" | "),
+      ]);
     });
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute(
-      "download",
-      `VisitKokan_Trekker_Audience_${new Date().toISOString().split("T")[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Trekker audience exported to CSV! 📊");
+    const filename = `VisitKokan_Trekker_Audience_${new Date().toISOString().split("T")[0]}.xlsx`;
+    downloadExcelWorkbook(filename, [{ name: "Trekker Audience", rows }]);
+    toast.success("Trekker audience exported to Excel (.xlsx)!");
   };
 
   // Queue stats
@@ -533,7 +553,7 @@ Thank you for trekking with Visit Kokan! 💚`;
             className="px-3 py-2 bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/10 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <FileSpreadsheet size={13} />
-            <span>Export CSV</span>
+            <span>Export Excel (.xlsx)</span>
           </button>
 
           {/* Primary Campaign Button */}

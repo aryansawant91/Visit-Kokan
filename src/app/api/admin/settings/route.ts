@@ -32,7 +32,7 @@ export interface PlatformSettings {
 
 const DEFAULT_SETTINGS: PlatformSettings = {
   platformName: "Visit Kokan",
-  supportEmail: process.env.SUPPORT_EMAIL || "hello@visitkokan.in",
+  supportEmail: process.env.SUPPORT_EMAIL || "konkanvisit@gmail.com",
   supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || "+918432587706",
   whatsappHelpline: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "+918432587706",
   businessAddress: "Visit Kokan Expeditions, Dapoli & Chiplun Hub, Maharashtra - 415712",
@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS: PlatformSettings = {
   upiId: process.env.DEFAULT_UPI_ID || "",
   bankDetails: process.env.DEFAULT_BANK_DETAILS || "",
   autoSendWhatsAppConfirmations: true,
-  bookingAlertEmails: process.env.BOOKING_ALERT_EMAILS || "hello@visitkokan.in",
+  bookingAlertEmails: process.env.BOOKING_ALERT_EMAILS || "konkanvisit@gmail.com",
   instagramHandle: "@visitkokan",
   facebookUrl: "https://facebook.com/visitkokan",
   youtubeUrl: "https://youtube.com/@visitkokan",

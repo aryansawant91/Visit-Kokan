@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { Order, OrderStatus } from "@/types/order";
 import { Banner } from "@/types/banner";
 import { FALLBACK_DESTINATION_IMAGE } from "@/lib/imageUtils";
+import { downloadExcelWorkbook, ExcelCellValue } from "@/lib/excelExport";
 import {
   Package,
   Truck,
@@ -177,6 +178,12 @@ export default function AdminOrdersPage() {
   const [renamingBatchKey, setRenamingBatchKey] = useState<string | null>(null);
   const [renameBatchValue, setRenameBatchValue] = useState("");
   const [renamingBatchLoading, setRenamingBatchLoading] = useState(false);
+
+  // Batch-wide Broadcast Message Modal State
+  const [broadcastBatch, setBroadcastBatch] = useState<TripBatchGroup | null>(null);
+  const [broadcastSubject, setBroadcastSubject] = useState("");
+  const [broadcastMessage, setBroadcastMessage] = useState("");
+  const [broadcastSending, setBroadcastSending] = useState(false);
 
   // Modal internal booking search & filters
   const [modalSearch, setModalSearch] = useState("");
@@ -603,6 +610,85 @@ export default function AdminOrdersPage() {
     }
   };
 
+  // ── Batch-Wide Broadcast Message Helpers ──────────────────────────────────
+  const openBatchBroadcastModal = (b: TripBatchGroup) => {
+    setBroadcastBatch(b);
+    setBroadcastSubject(`Important Update: ${b.trekName} (${b.batchName})`);
+    setBroadcastMessage(
+      `Hi {name},\n\nHere is an important update for your upcoming ${b.trekName} trek (${b.batchName}) departing on ${b.trekDate}.\n\nYour Pickup Point: {pickup}\n${
+        b.whatsappGroupLink ? `WhatsApp Group: ${b.whatsappGroupLink}\n` : ""
+      }\nPlease arrive 15 minutes early and carry valid ID proof, 2L water, and comfortable trekking shoes.\n\nTeam Visit Kokan`
+    );
+  };
+
+  const handleSendBatchBroadcast = async () => {
+    if (!broadcastBatch) return;
+    if (!broadcastSubject.trim() || !broadcastMessage.trim()) {
+      toast.error("Please enter both subject and message");
+      return;
+    }
+    if (broadcastBatch.orders.length === 0) {
+      toast.error("No participants in this batch yet");
+      return;
+    }
+
+    const recipients = broadcastBatch.orders.map((o) => ({
+      name: o.userName || "Trekker",
+      email: o.userEmail || "",
+      phone: getCustomerPhone(o) || "",
+      bookingId: o.id,
+      pickupLocation: o.pickupLocation || "Basepoint",
+    }));
+
+    setBroadcastSending(true);
+    try {
+      const res = await fetch("/api/admin/batches/broadcast", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batchKey: broadcastBatch.batchKey,
+          batchName: broadcastBatch.batchName,
+          trekName: broadcastBatch.trekName,
+          trekDate: broadcastBatch.trekDate,
+          subject: broadcastSubject,
+          message: broadcastMessage,
+          recipients,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send broadcast");
+
+      if (!data.emailConfigured && data.emailRecipientsCount > 0) {
+        toast.success(
+          `Broadcast logged! Note: RESEND_API_KEY is not configured so emails weren't dispatched. Use "Copy Numbers" for WhatsApp.`
+        );
+      } else {
+        toast.success(
+          `Sent email to ${data.sentCount}/${data.emailRecipientsCount} participant(s)${
+            data.skippedNoEmail > 0 ? ` (${data.skippedNoEmail} without email)` : ""
+          }!`
+        );
+      }
+      setBroadcastBatch(null);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to broadcast message");
+    } finally {
+      setBroadcastSending(false);
+    }
+  };
+
+  const copyBroadcastNumbers = (b: TripBatchGroup) => {
+    const phones = Array.from(
+      new Set(b.orders.map((o) => getCustomerPhone(o)).filter((p) => Boolean(p)))
+    );
+    if (phones.length === 0) {
+      toast.error("No mobile numbers found in this batch");
+      return;
+    }
+    navigator.clipboard.writeText(phones.join(", "));
+    toast.success(`Copied ${phones.length} mobile number(s) for WhatsApp Broadcast!`);
+  };
+
   // ── Remove a single booking from a batch (unassign) ────────────────────────
   const handleRemoveOrderFromBatch = async (orderId: string) => {
     if (!confirm("Unassign this booking from the current batch?")) return;
@@ -944,31 +1030,16 @@ export default function AdminOrdersPage() {
     }
   };
 
-  // ── Excel / CSV Report Download Utilities ──────────────────────────────────
-  const downloadCsv = (filename: string, csvContent: string) => {
-    // \uFEFF is UTF-8 Byte Order Mark (BOM) so Excel opens UTF-8 text perfectly
-    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    toast.success(`Downloaded ${filename}`);
-  };
-
-  const escapeCsv = (val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`;
-
-  // 1. Food Preference Report (Excel)
-  const downloadFoodPreferenceReport = (b: TripBatchGroup) => {
-    let csv = `VISIT KOKAN - TRIP BATCH FOOD PREFERENCE REPORT\n`;
-    csv += `Trek Expedition:,${escapeCsv(b.trekName)},Trip Batch:,${escapeCsv(b.batchName)},Departure Date:,${escapeCsv(b.trekDate)}\n`;
-    csv += `Total Confirmed Trekkers:,${b.totalTrekkers},Total Veg Meals:,${b.vegCount},Total Non-Veg Meals:,${b.nonVegCount}\n`;
-    csv += `Report Generated:,${escapeCsv(new Date().toLocaleString("en-IN"))}\n\n`;
-
-    csv += `#,"Passenger Name","Age","Gender","Food Preference","Pickup Location","Primary Booker","Mobile Number","Email Address","Booking ID"\n`;
+  // ── Excel (.xlsx) Report Download Utilities ──────────────────────────────────
+  const buildFoodPreferenceRows = (b: TripBatchGroup): ExcelCellValue[][] => {
+    const rows: ExcelCellValue[][] = [
+      ["VISIT KOKAN - TRIP BATCH FOOD PREFERENCE REPORT"],
+      ["Trek Expedition", b.trekName, "Trip Batch", b.batchName, "Departure Date", b.trekDate],
+      ["Total Confirmed Trekkers", b.totalTrekkers, "Total Veg Meals", b.vegCount, "Total Non-Veg Meals", b.nonVegCount],
+      ["Report Generated", new Date().toLocaleString("en-IN")],
+      [],
+      ["#", "Passenger Name", "Age", "Gender", "Food Preference", "Pickup Location", "Primary Booker", "Mobile Number", "Email Address", "Booking ID"],
+    ];
 
     let counter = 1;
     b.orders.forEach((o) => {
@@ -977,27 +1048,38 @@ export default function AdminOrdersPage() {
         : [{ name: o.userName || "Traveler", age: undefined, gender: undefined, foodPreference: "veg" as const }];
 
       persons.forEach((p) => {
-        csv += `${counter++},${escapeCsv(p.name || o.userName)},${p.age || "-"},${escapeCsv(p.gender || "-")},${escapeCsv(p.foodPreference === "non-veg" ? "Non-Veg" : "Veg")},${escapeCsv(o.pickupLocation || "Basepoint")},${escapeCsv(o.userName || "Customer")},${escapeCsv(getCustomerPhone(o) || "N/A")},${escapeCsv(o.userEmail || "N/A")},${escapeCsv(o.id.slice(0, 8))}\n`;
+        rows.push([
+          counter++,
+          p.name || o.userName || "Traveler",
+          p.age || "-",
+          p.gender || "-",
+          p.foodPreference === "non-veg" ? "Non-Veg" : "Veg",
+          o.pickupLocation || "Basepoint",
+          o.userName || "Customer",
+          getCustomerPhone(o) || "N/A",
+          o.userEmail || "N/A",
+          o.id.slice(0, 8),
+        ]);
       });
     });
 
-    csv += `\nSUMMARY MEAL REQUIREMENTS:\n`;
-    csv += `Vegetarian (Veg) Meals Required:,${b.vegCount}\n`;
-    csv += `Non-Vegetarian (Non-Veg) Meals Required:,${b.nonVegCount}\n`;
-    csv += `Total Trekkers Count:,${b.totalTrekkers}\n`;
-
-    const safeName = `Food_Preference_Report_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
-    downloadCsv(`${safeName}.csv`, csv);
+    rows.push([]);
+    rows.push(["SUMMARY MEAL REQUIREMENTS"]);
+    rows.push(["Vegetarian (Veg) Meals Required", b.vegCount]);
+    rows.push(["Non-Vegetarian (Non-Veg) Meals Required", b.nonVegCount]);
+    rows.push(["Total Trekkers Count", b.totalTrekkers]);
+    return rows;
   };
 
-  // 2. Contact & Trekkers Report (Excel)
-  const downloadContactRosterReport = (b: TripBatchGroup) => {
-    let csv = `VISIT KOKAN - BATCH CONTACT & TREKKERS ROSTER\n`;
-    csv += `Trek Expedition:,${escapeCsv(b.trekName)},Trip Batch:,${escapeCsv(b.batchName)},Departure Date:,${escapeCsv(b.trekDate)}\n`;
-    csv += `Total Confirmed Trekkers:,${b.totalTrekkers},Total Bookings:,${b.orders.length}\n`;
-    csv += `Report Generated:,${escapeCsv(new Date().toLocaleString("en-IN"))}\n\n`;
-
-    csv += `#,"Primary Booker Name","Contact Mobile No","Email Address","Trekkers Count","Pickup Location","Payment Status","Total Amount (INR)","Discount (INR)","Paid Amount (INR)","Balance Due (INR)","Booking ID"\n`;
+  const buildContactRosterRows = (b: TripBatchGroup): ExcelCellValue[][] => {
+    const rows: ExcelCellValue[][] = [
+      ["VISIT KOKAN - BATCH CONTACT & TREKKERS ROSTER"],
+      ["Trek Expedition", b.trekName, "Trip Batch", b.batchName, "Departure Date", b.trekDate],
+      ["Total Confirmed Trekkers", b.totalTrekkers, "Total Bookings", b.orders.length],
+      ["Report Generated", new Date().toLocaleString("en-IN")],
+      [],
+      ["#", "Primary Booker Name", "Contact Mobile No", "Email Address", "Trekkers Count", "Pickup Location", "Payment Status", "Total Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Booking ID"],
+    ];
 
     let counter = 1;
     let sumTotal = 0;
@@ -1015,32 +1097,45 @@ export default function AdminOrdersPage() {
       sumPaid += paid;
       sumDue += due;
 
-      csv += `${counter++},${escapeCsv(o.userName || "Guest")},${escapeCsv(getCustomerPhone(o) || "N/A")},${escapeCsv(o.userEmail || "N/A")},${trekkers},${escapeCsv(o.pickupLocation || "Basepoint")},${escapeCsv(o.status)},${o.totalAmount || 0},${discount},${paid},${due},${escapeCsv(o.id)}\n`;
+      rows.push([
+        counter++,
+        o.userName || "Guest",
+        getCustomerPhone(o) || "N/A",
+        o.userEmail || "N/A",
+        trekkers,
+        o.pickupLocation || "Basepoint",
+        o.status,
+        o.totalAmount || 0,
+        discount,
+        paid,
+        due,
+        o.id,
+      ]);
     });
 
-    csv += `\nTOTALS:,${escapeCsv(b.orders.length + " Bookings")},,,${b.totalTrekkers},,${sumTotal},${sumDiscount},${sumPaid},${sumDue}\n`;
-
-    const safeName = `Contact_Report_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
-    downloadCsv(`${safeName}.csv`, csv);
+    rows.push([]);
+    rows.push(["TOTALS", `${b.orders.length} Bookings`, "", "", b.totalTrekkers, "", "", sumTotal, sumDiscount, sumPaid, sumDue, ""]);
+    return rows;
   };
 
-  // 3. Profit & Loss Statement (Excel)
-  const downloadProfitLossStatement = (b: TripBatchGroup) => {
+  const buildProfitLossRows = (b: TripBatchGroup): ExcelCellValue[][] => {
     const batchExps = getBatchExpenses(b.batchKey, b.batchName);
     const totalExp = getBatchTotalExpenses(b.batchKey, b.batchName);
     const grossRev = b.totalAmount || 0;
     const netProfit = grossRev - totalExp;
     const margin = grossRev > 0 ? ((netProfit / grossRev) * 100).toFixed(2) : "0.00";
 
-    let csv = `VISIT KOKAN - TRIP BATCH PROFIT & LOSS STATEMENT\n`;
-    csv += `Trek Expedition:,${escapeCsv(b.trekName)}\n`;
-    csv += `Trip Batch:,${escapeCsv(b.batchName)}\n`;
-    csv += `Departure Date:,${escapeCsv(b.trekDate)}\n`;
-    csv += `Total Confirmed Trekkers:,${b.totalTrekkers}\n`;
-    csv += `Report Generated:,${escapeCsv(new Date().toLocaleString("en-IN"))}\n\n`;
-
-    csv += `SECTION 1: REVENUE FROM CONFIRMED BOOKINGS\n`;
-    csv += `#,"Booker Name","Contact Mobile","Trekkers","Booking Total (INR)","Discount (INR)","Paid Amount (INR)","Balance Cash Due (INR)","Booking ID"\n`;
+    const rows: ExcelCellValue[][] = [
+      ["VISIT KOKAN - TRIP BATCH PROFIT & LOSS STATEMENT"],
+      ["Trek Expedition", b.trekName],
+      ["Trip Batch", b.batchName],
+      ["Departure Date", b.trekDate],
+      ["Total Confirmed Trekkers", b.totalTrekkers],
+      ["Report Generated", new Date().toLocaleString("en-IN")],
+      [],
+      ["SECTION 1: REVENUE FROM CONFIRMED BOOKINGS"],
+      ["#", "Booker Name", "Contact Mobile", "Trekkers", "Booking Total (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Cash Due (INR)", "Booking ID"],
+    ];
 
     let totalDiscounts = 0;
     let totalPaid = 0;
@@ -1054,33 +1149,81 @@ export default function AdminOrdersPage() {
       totalPaid += paid;
       totalDue += due;
 
-      csv += `${i + 1},${escapeCsv(o.userName || "Traveler")},${escapeCsv(getCustomerPhone(o) || "N/A")},${o.persons?.length || 1},${o.totalAmount || 0},${discount},${paid},${due},${escapeCsv(o.id.slice(0, 8))}\n`;
+      rows.push([
+        i + 1,
+        o.userName || "Traveler",
+        getCustomerPhone(o) || "N/A",
+        o.persons?.length || 1,
+        o.totalAmount || 0,
+        discount,
+        paid,
+        due,
+        o.id.slice(0, 8),
+      ]);
     });
 
-    csv += `SUBTOTAL REVENUE (A):,,,,,${grossRev},Discounts:,${totalDiscounts},Paid:,${totalPaid},Due:,${totalDue}\n\n`;
-
-    csv += `SECTION 2: ITEMIZED BATCH EXPENSES\n`;
-    csv += `#,"Expense Date","Category","Description","Amount (INR)"\n`;
+    rows.push(["SUBTOTAL REVENUE (A)", "", "", b.totalTrekkers, grossRev, totalDiscounts, totalPaid, totalDue, ""]);
+    rows.push([]);
+    rows.push(["SECTION 2: ITEMIZED BATCH EXPENSES"]);
+    rows.push(["#", "Expense Date", "Category", "Description", "Amount (INR)"]);
     if (batchExps.length === 0) {
-      csv += `1,-,General,No expenses logged yet for this batch,0\n`;
+      rows.push([1, "-", "General", "No expenses logged yet for this batch", 0]);
     } else {
       batchExps.forEach((e, i) => {
-        csv += `${i + 1},${escapeCsv(e.date ? new Date(e.date).toLocaleDateString("en-IN") : "-")},${escapeCsv(e.category)},${escapeCsv(e.description)},${e.amount}\n`;
+        rows.push([i + 1, e.date ? new Date(e.date).toLocaleDateString("en-IN") : "-", e.category, e.description, e.amount]);
       });
     }
-    csv += `SUBTOTAL EXPENSES (B):,,,,${totalExp}\n\n`;
-
-    csv += `SECTION 3: PROFIT & LOSS SUMMARY\n`;
-    csv += `Total Gross Revenue (A):,INR ${grossRev.toLocaleString("en-IN")}\n`;
-    csv += `Total Batch Expenses (B):,INR ${totalExp.toLocaleString("en-IN")}\n`;
-    csv += `NET ${netProfit >= 0 ? "PROFIT" : "LOSS"} (A - B):,INR ${netProfit.toLocaleString("en-IN")}\n`;
-    csv += `Net Profit Margin:,${margin}%\n`;
-
-    const safeName = `Profit_and_Loss_Statement_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
-    downloadCsv(`${safeName}.csv`, csv);
+    rows.push(["SUBTOTAL EXPENSES (B)", "", "", "", totalExp]);
+    rows.push([]);
+    rows.push(["SECTION 3: PROFIT & LOSS SUMMARY"]);
+    rows.push(["Total Gross Revenue (A) (INR)", grossRev]);
+    rows.push(["Total Batch Expenses (B) (INR)", totalExp]);
+    rows.push([`NET ${netProfit >= 0 ? "PROFIT" : "LOSS"} (A - B) (INR)`, netProfit]);
+    rows.push(["Net Profit Margin (%)", `${margin}%`]);
+    return rows;
   };
 
-  // ── 4. Master Excel Export for All Orders (For Accounting & CA) ───────────
+  // 1. Food Preference Report (Excel .xlsx)
+  const downloadFoodPreferenceReport = (b: TripBatchGroup) => {
+    const safeName = `Food_Preference_Report_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
+    downloadExcelWorkbook(`${safeName}.xlsx`, [{ name: "Food Preference", rows: buildFoodPreferenceRows(b) }]);
+    toast.success(`Downloaded ${safeName}.xlsx`);
+  };
+
+  // 2. Contact & Trekkers Report (Excel .xlsx)
+  const downloadContactRosterReport = (b: TripBatchGroup) => {
+    const safeName = `Contact_Report_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
+    downloadExcelWorkbook(`${safeName}.xlsx`, [{ name: "Contacts & Roster", rows: buildContactRosterRows(b) }]);
+    toast.success(`Downloaded ${safeName}.xlsx`);
+  };
+
+  // 3. Profit & Loss Statement (Excel .xlsx)
+  const downloadProfitLossStatement = (b: TripBatchGroup) => {
+    const safeName = `Profit_and_Loss_Statement_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
+    downloadExcelWorkbook(`${safeName}.xlsx`, [{ name: "Profit & Loss", rows: buildProfitLossRows(b) }]);
+    toast.success(`Downloaded ${safeName}.xlsx`);
+  };
+
+  // 4. Complete Multi-Sheet Batch Workbook (Excel .xlsx)
+  const downloadBatchCompleteExcel = (b: TripBatchGroup) => {
+    const pickupRows: ExcelCellValue[][] = [
+      ["VISIT KOKAN - PICKUP POINT SUMMARY"],
+      ["Trek Expedition", b.trekName, "Trip Batch", b.batchName, "Departure Date", b.trekDate],
+      [],
+      ["Pickup Location", "Trekkers Count"],
+      ...Object.entries(b.pickupLocations || {}).map(([loc, count]) => [loc, count]),
+    ];
+    const safeName = `Complete_Batch_Data_${b.trekName}_${b.batchName}`.replace(/[^a-zA-Z0-9_\-]/g, "_");
+    downloadExcelWorkbook(`${safeName}.xlsx`, [
+      { name: "Participants & Food", rows: buildFoodPreferenceRows(b) },
+      { name: "Bookings & Contacts", rows: buildContactRosterRows(b) },
+      { name: "Expenses & P&L", rows: buildProfitLossRows(b) },
+      { name: "Pickup Summary", rows: pickupRows },
+    ]);
+    toast.success(`Downloaded ${safeName}.xlsx (4 sheets)`);
+  };
+
+  // ── 5. Master Excel Export for All Orders (For Accounting & CA) ───────────
   const downloadMasterOrdersExport = () => {
     const listToExport = sortedOrders.length > 0 ? sortedOrders : orders;
     if (listToExport.length === 0) {
@@ -1088,11 +1231,13 @@ export default function AdminOrdersPage() {
       return;
     }
 
-    let csv = `VISIT KOKAN - MASTER ORDERS & FINANCIALS EXPORT\n`;
-    csv += `Export Generated:,${escapeCsv(new Date().toLocaleString("en-IN"))},Total Orders:,${listToExport.length}\n`;
-    csv += `Filter Applied:,${escapeCsv(quickDateFilter.toUpperCase())},Status Filter:,${escapeCsv(statusTab)}\n\n`;
-
-    csv += `#,"Order ID","Order Date","Type","Customer Name","Mobile Phone","Email Address","City / Address","Item / Trek Name","Trekkers","Pickup Stop","Departure Date","Batch Name","Base Amount (INR)","Discount (INR)","Paid Amount (INR)","Balance Due (INR)","Payment Mode","Status","Cash Collected","Razorpay ID"\n`;
+    const rows: ExcelCellValue[][] = [
+      ["VISIT KOKAN - MASTER ORDERS & FINANCIALS EXPORT"],
+      ["Export Generated", new Date().toLocaleString("en-IN"), "Total Orders", listToExport.length],
+      ["Filter Applied", quickDateFilter.toUpperCase(), "Status Filter", statusTab],
+      [],
+      ["#", "Order ID", "Order Date", "Type", "Customer Name", "Mobile Phone", "Email Address", "City / Address", "Item / Trek Name", "Trekkers", "Pickup Stop", "Departure Date", "Batch Name", "Base Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Payment Mode", "Status", "Cash Collected", "Razorpay ID"],
+    ];
 
     let sumTotal = 0;
     let sumDiscount = 0;
@@ -1115,13 +1260,37 @@ export default function AdminOrdersPage() {
       sumDue += due;
       sumTrekkers += trekkers;
 
-      csv += `${idx + 1},${escapeCsv(o.id)},${escapeCsv(orderDate)},${escapeCsv(o.orderType)},${escapeCsv(o.userName || "Customer")},${escapeCsv(getCustomerPhone(o) || "N/A")},${escapeCsv(o.userEmail || "N/A")},${escapeCsv(city)},${escapeCsv(itemName)},${trekkers},${escapeCsv(o.pickupLocation || "-")},${escapeCsv(o.trekDate || "-")},${escapeCsv(o.batchName || "-")},${o.totalAmount || 0},${discount},${paid},${due},${escapeCsv(o.paymentType || "online")},${escapeCsv(o.status)},${escapeCsv(o.cashCollected ? "YES" : "NO")},${escapeCsv(o.razorpayPaymentId || o.razorpayOrderId || "-")}\n`;
+      rows.push([
+        idx + 1,
+        o.id,
+        orderDate,
+        o.orderType,
+        o.userName || "Customer",
+        getCustomerPhone(o) || "N/A",
+        o.userEmail || "N/A",
+        city,
+        itemName,
+        trekkers,
+        o.pickupLocation || "-",
+        o.trekDate || "-",
+        o.batchName || "-",
+        o.totalAmount || 0,
+        discount,
+        paid,
+        due,
+        o.paymentType || "online",
+        o.status,
+        o.cashCollected ? "YES" : "NO",
+        o.razorpayPaymentId || o.razorpayOrderId || "-",
+      ]);
     });
 
-    csv += `\nTOTALS:,${escapeCsv(listToExport.length + " Orders")},,,,,,,${sumTrekkers} Trekkers,,,,${sumTotal},${sumDiscount},${sumPaid},${sumDue}\n`;
+    rows.push([]);
+    rows.push(["TOTALS", `${listToExport.length} Orders`, "", "", "", "", "", "", "", sumTrekkers, "", "", "", sumTotal, sumDiscount, sumPaid, sumDue, "", "", "", ""]);
 
-    const filename = `Visit_Kokan_Master_Orders_${new Date().toISOString().split("T")[0]}.csv`;
-    downloadCsv(filename, csv);
+    const filename = `Visit_Kokan_Master_Orders_${new Date().toISOString().split("T")[0]}.xlsx`;
+    downloadExcelWorkbook(filename, [{ name: "Master Orders", rows }]);
+    toast.success(`Downloaded ${filename}`);
   };
 
   // ── Weekend & Quick Date Helper ───────────────────────────────────────────
@@ -2147,7 +2316,7 @@ export default function AdminOrdersPage() {
                 type="button"
                 onClick={downloadMasterOrdersExport}
                 className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-[#2ecc71] border border-[#2ecc71]/30 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="Export all filtered orders to Excel (.csv)"
+                title="Export all filtered orders to Excel (.xlsx)"
               >
                 <FileSpreadsheet size={13} />
                 <span>Export Master Excel</span>
@@ -3040,6 +3209,16 @@ export default function AdminOrdersPage() {
                         <span>WhatsApp</span>
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => openBatchBroadcastModal(b)}
+                        title="Send a single message to all participants in this batch"
+                        className="py-2 px-3 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Send size={13} />
+                        <span>Message All</span>
+                      </button>
+
                       {(() => {
                         const existingBanner = batchBanners.find((bn) => bn.batchKey === b.batchKey);
                         const isBannerLive = Boolean(existingBanner && existingBanner.active);
@@ -3104,9 +3283,19 @@ export default function AdminOrdersPage() {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <button
                           type="button"
+                          onClick={() => downloadBatchCompleteExcel(b)}
+                          className="px-2.5 py-1 bg-[#2ecc71]/15 hover:bg-[#2ecc71]/25 text-[#2ecc71] border border-[#2ecc71]/35 rounded-lg text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                          title="Download Complete 4-Sheet Batch Workbook (.xlsx)"
+                        >
+                          <FileSpreadsheet size={11} />
+                          <span>Full Excel (.xlsx)</span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => downloadFoodPreferenceReport(b)}
                           className="px-2.5 py-1 bg-white/5 hover:bg-emerald-500/20 text-emerald-400 border border-white/10 hover:border-emerald-500/30 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                          title="Download Food Preference Report (.csv Excel)"
+                          title="Download Food Preference Report (.xlsx Excel)"
                         >
                           <Download size={11} />
                           <span>Food Pref</span>
@@ -3116,7 +3305,7 @@ export default function AdminOrdersPage() {
                           type="button"
                           onClick={() => downloadContactRosterReport(b)}
                           className="px-2.5 py-1 bg-white/5 hover:bg-blue-500/20 text-blue-400 border border-white/10 hover:border-blue-500/30 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                          title="Download Contact Roster Report with Mobiles (.csv Excel)"
+                          title="Download Contact Roster Report with Mobiles (.xlsx Excel)"
                         >
                           <Download size={11} />
                           <span>Contacts</span>
@@ -3126,7 +3315,7 @@ export default function AdminOrdersPage() {
                           type="button"
                           onClick={() => downloadProfitLossStatement(b)}
                           className="px-2.5 py-1 bg-white/5 hover:bg-amber-500/20 text-amber-400 border border-white/10 hover:border-amber-500/30 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                          title="Download Profit & Loss Statement (.csv Excel)"
+                          title="Download Profit & Loss Statement (.xlsx Excel)"
                         >
                           <Receipt size={11} />
                           <span>P&amp;L Statement</span>
@@ -3164,9 +3353,18 @@ export default function AdminOrdersPage() {
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
+                  onClick={() => downloadBatchCompleteExcel(manifestBatch)}
+                  className="px-2.5 py-1.5 text-[11px] font-bold text-[#2ecc71] bg-[#2ecc71]/15 hover:bg-[#2ecc71]/25 border border-[#2ecc71]/35 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                  title="Download Complete 4-Sheet Batch Workbook (.xlsx)"
+                >
+                  <FileSpreadsheet size={12} />
+                  <span>Full Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => downloadFoodPreferenceReport(manifestBatch)}
                   className="px-2.5 py-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                  title="Download Food Preference Report (.csv Excel)"
+                  title="Download Food Preference Report (.xlsx Excel)"
                 >
                   <FileSpreadsheet size={12} />
                   <span>Food Pref</span>
@@ -3175,7 +3373,7 @@ export default function AdminOrdersPage() {
                   type="button"
                   onClick={() => downloadContactRosterReport(manifestBatch)}
                   className="px-2.5 py-1.5 text-[11px] font-semibold text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                  title="Download Contact Roster Report with Mobiles (.csv Excel)"
+                  title="Download Contact Roster Report with Mobiles (.xlsx Excel)"
                 >
                   <Download size={12} />
                   <span>Contacts</span>
@@ -3184,7 +3382,7 @@ export default function AdminOrdersPage() {
                   type="button"
                   onClick={() => downloadProfitLossStatement(manifestBatch)}
                   className="px-2.5 py-1.5 text-[11px] font-semibold text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
-                  title="Download Profit & Loss Statement (.csv Excel)"
+                  title="Download Profit & Loss Statement (.xlsx Excel)"
                 >
                   <Receipt size={12} />
                   <span>P&amp;L Statement</span>
@@ -3197,6 +3395,15 @@ export default function AdminOrdersPage() {
                 >
                   <SlidersHorizontal size={12} />
                   <span>Bulk Financials</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openBatchBroadcastModal(manifestBatch)}
+                  className="px-2.5 py-1.5 text-[11px] font-bold text-indigo-300 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 rounded-xl transition-colors flex items-center gap-1 cursor-pointer"
+                  title="Send a single message to all participants in this batch"
+                >
+                  <Send size={12} />
+                  <span>Message All</span>
                 </button>
                 <button
                   type="button"
@@ -4130,7 +4337,7 @@ export default function AdminOrdersPage() {
                   className="px-3.5 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileSpreadsheet size={13} />
-                  <span>Download P&amp;L Report (.csv)</span>
+                  <span>Download P&amp;L Report (.xlsx)</span>
                 </button>
 
                 <button
@@ -4139,6 +4346,180 @@ export default function AdminOrdersPage() {
                   className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-xl text-xs font-semibold cursor-pointer"
                 >
                   Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL: MESSAGE ALL BATCH PARTICIPANTS (SINGLE BROADCAST)
+         ══════════════════════════════════════════════════════════════ */}
+      {broadcastBatch && (() => {
+        const emailCount = broadcastBatch.orders.filter(
+          (o) => o.userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.userEmail.trim())
+        ).length;
+        const phoneCount = Array.from(
+          new Set(broadcastBatch.orders.map((o) => getCustomerPhone(o)).filter(Boolean))
+        ).length;
+
+        const applyTemplate = (kind: "reminder" | "packing" | "timing" | "whatsapp") => {
+          if (kind === "reminder") {
+            setBroadcastSubject(`Departure Reminder: ${broadcastBatch.trekName} (${broadcastBatch.batchName})`);
+            setBroadcastMessage(
+              `Hi {name},\n\nReminder for your ${broadcastBatch.trekName} trek (${broadcastBatch.batchName}) on ${broadcastBatch.trekDate}.\nPickup Point: {pickup}\n${
+                broadcastBatch.whatsappGroupLink ? `WhatsApp Group: ${broadcastBatch.whatsappGroupLink}\n` : ""
+              }\nPlease report 15 minutes before departure.\n\nTeam Visit Kokan`
+            );
+          } else if (kind === "packing") {
+            setBroadcastSubject(`Packing Checklist: ${broadcastBatch.trekName}`);
+            setBroadcastMessage(
+              `Hi {name},\n\nGear checklist for ${broadcastBatch.trekName} (${broadcastBatch.trekDate}):\n- Good grip trekking shoes\n- 2 Liters drinking water\n- Raincoat / windcheater & extra pair of clothes\n- Personal medicines & valid Govt ID\n- Torch / headlamp (for night/early treks)\n\nSee you at {pickup}!\nTeam Visit Kokan`
+            );
+          } else if (kind === "timing") {
+            setBroadcastSubject(`Schedule / Pickup Update: ${broadcastBatch.trekName}`);
+            setBroadcastMessage(
+              `Hi {name},\n\nPlease note a quick schedule update for ${broadcastBatch.trekName} (${broadcastBatch.batchName}).\nYour assigned pickup stop is {pickup}. Kindly stay available on your registered mobile number.\n\nHelpline: +91 84325 87706\nTeam Visit Kokan`
+            );
+          } else {
+            setBroadcastSubject(`Join Batch WhatsApp Group: ${broadcastBatch.trekName}`);
+            setBroadcastMessage(
+              `Hi {name},\n\nJoin our official trek batch WhatsApp group for live bus tracking, coordinator contacts, and trek photos:\n${
+                broadcastBatch.whatsappGroupLink || "(Paste WhatsApp group link here)"
+              }\n\nBatch: ${broadcastBatch.batchName}\nTeam Visit Kokan`
+            );
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-in fade-in">
+            <div className="bg-[#141414] border border-white/10 rounded-3xl max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-start justify-between border-b border-white/10 pb-3 gap-3">
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded-md">
+                    {broadcastBatch.batchName}
+                  </span>
+                  <h3 className="text-white text-lg font-bold mt-1 flex items-center gap-2">
+                    <Send size={16} className="text-indigo-400" />
+                    <span>Message All Batch Participants</span>
+                  </h3>
+                  <p className="text-white/50 text-xs mt-0.5">
+                    {broadcastBatch.trekName} · {broadcastBatch.orders.length} Booking(s) ({broadcastBatch.totalTrekkers} Trekkers) ·{" "}
+                    <strong className="text-emerald-400">{emailCount} Email</strong> ·{" "}
+                    <strong className="text-[#25D366]">{phoneCount} Mobile</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBroadcastBatch(null)}
+                  className="text-white/40 hover:text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Quick Templates */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-white/50 block">Quick Templates:</span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate("reminder")}
+                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/80 cursor-pointer"
+                  >
+                    Departure Reminder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate("packing")}
+                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/80 cursor-pointer"
+                  >
+                    Packing Checklist
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate("timing")}
+                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/80 cursor-pointer"
+                  >
+                    Timing / Weather Update
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate("whatsapp")}
+                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/80 cursor-pointer"
+                  >
+                    WhatsApp Group Invite
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="text-white/70 block mb-1 font-semibold">Email Subject *</label>
+                  <input
+                    value={broadcastSubject}
+                    onChange={(e) => setBroadcastSubject(e.target.value)}
+                    placeholder="Important update for your trek batch"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white placeholder-white/30 focus:outline-none focus:border-indigo-400/50"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-white/70 font-semibold">Message *</label>
+                    <span className="text-[10px] text-white/40">
+                      Tokens: <code className="text-indigo-300">{"{name}"}</code>,{" "}
+                      <code className="text-indigo-300">{"{pickup}"}</code>
+                    </span>
+                  </div>
+                  <textarea
+                    rows={7}
+                    value={broadcastMessage}
+                    onChange={(e) => setBroadcastMessage(e.target.value)}
+                    placeholder="Write your message for all participants..."
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white placeholder-white/30 focus:outline-none focus:border-indigo-400/50 resize-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => copyBroadcastNumbers(broadcastBatch)}
+                    className="px-3 py-2 bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#25D366] border border-[#25D366]/30 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Copy size={13} />
+                    <span>Copy {phoneCount} Numbers</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(broadcastMessage);
+                      toast.success("Message text copied to clipboard!");
+                    }}
+                    className="px-3 py-2 bg-white/5 hover:bg-white/10 text-white/80 border border-white/10 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Copy size={13} />
+                    <span>Copy Text</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={broadcastSending || broadcastBatch.orders.length === 0}
+                  onClick={handleSendBatchBroadcast}
+                  className="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {broadcastSending ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <Send size={13} />
+                  )}
+                  <span>
+                    {broadcastSending ? "Sending..." : `Send Email to All (${emailCount})`}
+                  </span>
                 </button>
               </div>
             </div>
@@ -4867,7 +5248,7 @@ export default function AdminOrdersPage() {
                       Government Recognized Adventure Tourism &amp; Eco Tours
                     </p>
                     <p className="text-[10px] text-white/40">
-                      Helpline: +91 98765 43210 · help@visitkokan.in · visitkokan.in
+                      Helpline: +91 98765 43210 · konkanvisit@gmail.com · visitkokan.in
                     </p>
                   </div>
                   <div className="text-right font-mono">

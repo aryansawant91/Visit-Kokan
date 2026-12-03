@@ -338,11 +338,11 @@ export default function TermsPage() {
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
-                  href="mailto:legal@visitkokan.in"
+                  href="mailto:konkanvisit@gmail.com"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#b8dc26] hover:bg-[#c8eb34] text-[#113822] text-xs font-black transition-colors"
                 >
                   <Mail className="w-3.5 h-3.5" />
-                  <span>legal@visitkokan.in</span>
+                  <span>konkanvisit@gmail.com</span>
                 </a>
                 <Link
                   href="/contact"

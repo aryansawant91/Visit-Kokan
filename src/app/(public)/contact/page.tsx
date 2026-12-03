@@ -116,7 +116,7 @@ export default function ContactPage() {
 
               <div className="space-y-4">
                 <a
-                  href="mailto:hello@visitkokan.in"
+                  href="mailto:konkanvisit@gmail.com"
                   className="flex items-start gap-3 group"
                 >
                   <div className="w-9 h-9 bg-emerald-50 text-kokan-green rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-[#113822] group-hover:text-[#b8dc26] transition-colors">
@@ -125,7 +125,7 @@ export default function ContactPage() {
                   <div>
                     <p className="text-[11px] text-kokan-earth/50 font-medium">Email</p>
                     <p className="text-sm font-semibold text-kokan-earth group-hover:text-kokan-green transition-colors">
-                      hello@visitkokan.in
+                      konkanvisit@gmail.com
                     </p>
                   </div>
                 </a>

@@ -88,7 +88,7 @@ async function fetchChunk(chunk: string): Promise<string> {
     )}&langpair=en|mr`;
 
     const res = await fetch(url, {
-      headers: { "User-Agent": "VisitKokanApp/1.0 (contact@visitkokan.in)" },
+      headers: { "User-Agent": "VisitKokanApp/1.0 (konkanvisit@gmail.com)" },
       next: { revalidate: 86400 }, // Cache on edge
     });
 

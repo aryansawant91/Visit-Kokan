@@ -9,7 +9,7 @@ export const WHATSAPP_NUMBER =
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "918432587706";
 
 export const SUPPORT_EMAIL =
-  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "hello@visitkokan.in";
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "konkanvisit@gmail.com";
 
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ||
