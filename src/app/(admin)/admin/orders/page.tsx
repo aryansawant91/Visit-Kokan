@@ -6,6 +6,11 @@ import { Banner } from "@/types/banner";
 import { FALLBACK_DESTINATION_IMAGE } from "@/lib/imageUtils";
 import { downloadExcelWorkbook, ExcelCellValue } from "@/lib/excelExport";
 import {
+  TREK_CONSENT_CHECKBOX_LABEL,
+  TREK_TERMS_AND_CONDITIONS,
+} from "@/constants/trekConsent";
+import { SITE_URL } from "@/constants/contact";
+import {
   Package,
   Truck,
   CheckCircle,
@@ -53,6 +58,7 @@ import {
   FileDown,
   Send,
   Megaphone,
+  ShieldCheck,
 } from "lucide-react";
 import toast, { Toaster } from "react-hot-toast";
 
@@ -184,6 +190,7 @@ export default function AdminOrdersPage() {
   const [broadcastSubject, setBroadcastSubject] = useState("");
   const [broadcastMessage, setBroadcastMessage] = useState("");
   const [broadcastSending, setBroadcastSending] = useState(false);
+  const [consentModalOrder, setConsentModalOrder] = useState<Order | null>(null);
 
   // Modal internal booking search & filters
   const [modalSearch, setModalSearch] = useState("");
@@ -1078,7 +1085,7 @@ export default function AdminOrdersPage() {
       ["Total Confirmed Trekkers", b.totalTrekkers, "Total Bookings", b.orders.length],
       ["Report Generated", new Date().toLocaleString("en-IN")],
       [],
-      ["#", "Primary Booker Name", "Contact Mobile No", "Email Address", "Trekkers Count", "Pickup Location", "Payment Status", "Total Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Booking ID"],
+      ["#", "Primary Booker Name", "Contact Mobile No", "Email Address", "Trekkers Count", "Pickup Location", "Payment Status", "Total Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Consent Given", "Booking ID"],
     ];
 
     let counter = 1;
@@ -1096,6 +1103,9 @@ export default function AdminOrdersPage() {
       sumDiscount += discount;
       sumPaid += paid;
       sumDue += due;
+      const consentText = o.consent?.accepted
+        ? `YES (${o.consent.acceptedAt ? new Date(o.consent.acceptedAt).toLocaleDateString("en-IN") : "Verified"})`
+        : "Legacy / Not Recorded";
 
       rows.push([
         counter++,
@@ -1109,12 +1119,13 @@ export default function AdminOrdersPage() {
         discount,
         paid,
         due,
+        consentText,
         o.id,
       ]);
     });
 
     rows.push([]);
-    rows.push(["TOTALS", `${b.orders.length} Bookings`, "", "", b.totalTrekkers, "", "", sumTotal, sumDiscount, sumPaid, sumDue, ""]);
+    rows.push(["TOTALS", `${b.orders.length} Bookings`, "", "", b.totalTrekkers, "", "", sumTotal, sumDiscount, sumPaid, sumDue, "", ""]);
     return rows;
   };
 
@@ -2538,6 +2549,29 @@ export default function AdminOrdersPage() {
                             >
                               {statusIcon[order.status]} {statusCfg?.label}
                             </span>
+
+                            {/* Participant Consent Badge */}
+                            {isTrek && (
+                              <button
+                                type="button"
+                                onClick={() => setConsentModalOrder(order)}
+                                title={
+                                  order.consent?.accepted
+                                    ? `Consent accepted by ${order.consent.acceptedBy || order.userName} on ${new Date(order.consent.acceptedAt).toLocaleString("en-IN")}`
+                                    : "Booking created before consent logging — click to inspect details"
+                                }
+                                className={`flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                                  order.consent?.accepted
+                                    ? "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/35"
+                                    : "bg-white/5 hover:bg-white/10 text-white/45 border-white/10"
+                                }`}
+                              >
+                                <ShieldCheck size={11} />
+                                <span>
+                                  {order.consent?.accepted ? "Consent Given" : "Pre-Consent"}
+                                </span>
+                              </button>
+                            )}
                           </div>
 
                           {/* Quick Status Dropdown, Financials & Actions */}
@@ -3515,6 +3549,7 @@ export default function AdminOrdersPage() {
                     <th className="py-2.5 px-3">Pickup Location</th>
                     <th className="py-2.5 px-3">Contact Mobile (Phone *)</th>
                     <th className="py-2.5 px-3">Payment</th>
+                    <th className="py-2.5 px-3">Consent</th>
                     <th className="py-2.5 px-3">Status</th>
                     <th className="py-2.5 px-3 text-right">Actions</th>
                   </tr>
@@ -3642,6 +3677,23 @@ export default function AdminOrdersPage() {
                                 </div>
                               ) : (
                                 <span className="block text-[10px] text-white/30">Settled</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3">
+                              {idx === 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setConsentModalOrder(order)}
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold inline-flex items-center gap-1 border cursor-pointer ${
+                                    order.consent?.accepted
+                                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+                                      : "bg-white/5 text-white/40 border-white/10"
+                                  }`}
+                                  title="View participant consent & waiver record"
+                                >
+                                  <ShieldCheck size={10} />
+                                  <span>{order.consent?.accepted ? "Given" : "Legacy"}</span>
+                                </button>
                               )}
                             </td>
                             <td className="py-3 px-3">
@@ -4364,7 +4416,7 @@ export default function AdminOrdersPage() {
           new Set(broadcastBatch.orders.map((o) => getCustomerPhone(o)).filter(Boolean))
         ).length;
 
-        const applyTemplate = (kind: "reminder" | "packing" | "timing" | "whatsapp") => {
+        const applyTemplate = (kind: "reminder" | "packing" | "timing" | "whatsapp" | "review") => {
           if (kind === "reminder") {
             setBroadcastSubject(`Departure Reminder: ${broadcastBatch.trekName} (${broadcastBatch.batchName})`);
             setBroadcastMessage(
@@ -4381,6 +4433,15 @@ export default function AdminOrdersPage() {
             setBroadcastSubject(`Schedule / Pickup Update: ${broadcastBatch.trekName}`);
             setBroadcastMessage(
               `Hi {name},\n\nPlease note a quick schedule update for ${broadcastBatch.trekName} (${broadcastBatch.batchName}).\nYour assigned pickup stop is {pickup}. Kindly stay available on your registered mobile number.\n\nHelpline: +91 84325 87706\nTeam Visit Kokan`
+            );
+          } else if (kind === "review") {
+            const matched = findTrekInfo(broadcastBatch.trekName);
+            const reviewUrl = `${SITE_URL.replace(/\/$/, "")}${
+              matched?.slug ? `/treks/${matched.slug}?review=1` : "/treks"
+            }`;
+            setBroadcastSubject(`How was your ${broadcastBatch.trekName} trek? Share a Review!`);
+            setBroadcastMessage(
+              `Hi {name},\n\nThank you for trekking ${broadcastBatch.trekName} (${broadcastBatch.batchName}) with Visit Kokan!\n\nIt takes 30 seconds and helps fellow trekkers — please share your honest review & rating directly here:\n${reviewUrl}\n\nSee you on the next Sahyadri trail!\nTeam Visit Kokan`
             );
           } else {
             setBroadcastSubject(`Join Batch WhatsApp Group: ${broadcastBatch.trekName}`);
@@ -4450,6 +4511,13 @@ export default function AdminOrdersPage() {
                     className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] text-white/80 cursor-pointer"
                   >
                     WhatsApp Group Invite
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate("review")}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] text-amber-300 font-semibold cursor-pointer"
+                  >
+                    ⭐ Ask for Review
                   </button>
                 </div>
               </div>
@@ -4526,6 +4594,161 @@ export default function AdminOrdersPage() {
           </div>
         );
       })()}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL: PARTICIPANT CONSENT & WAIVER RECORD
+         ══════════════════════════════════════════════════════════════ */}
+      {consentModalOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-[#141414] border border-white/10 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between border-b border-white/10 pb-3 gap-3">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md">
+                  Booking #{consentModalOrder.id.slice(0, 8).toUpperCase()}
+                </span>
+                <h3 className="text-white text-lg font-bold mt-1 flex items-center gap-2">
+                  <ShieldCheck size={17} className="text-[#2ecc71]" />
+                  <span>Participant Consent &amp; Waiver</span>
+                </h3>
+                <p className="text-white/50 text-xs mt-0.5">
+                  {consentModalOrder.trekName || "Trek Booking"} · {consentModalOrder.userName || "Traveler"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConsentModalOrder(null)}
+                className="text-white/40 hover:text-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {consentModalOrder.consent?.accepted ? (
+              <div className="space-y-3 text-xs">
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-300">✓ Digital Consent Verified</span>
+                    <span className="text-[10px] font-mono text-white/50">
+                      v{consentModalOrder.consent.termsVersion || "2026-12"}
+                    </span>
+                  </div>
+                  <p className="text-white/75">
+                    Accepted by:{" "}
+                    <strong className="text-white">
+                      {consentModalOrder.consent.acceptedBy || consentModalOrder.userName || "Participant"}
+                    </strong>
+                  </p>
+                  <p className="text-white/60">
+                    Timestamp:{" "}
+                    <span className="font-mono text-white/80">
+                      {consentModalOrder.consent.acceptedAt
+                        ? new Date(consentModalOrder.consent.acceptedAt).toLocaleString("en-IN")
+                        : "Recorded at checkout"}
+                    </span>
+                  </p>
+                  <div className="pt-1.5 mt-1.5 border-t border-emerald-500/20 text-[11px] text-emerald-200/90">
+                    Checked at checkout:{" "}
+                    <span className="font-semibold text-white">
+                      &ldquo;{consentModalOrder.consent.checkboxLabel || TREK_CONSENT_CHECKBOX_LABEL}&rdquo;
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/50">
+                    Exact Checkout Consent &amp; Clauses Agreed To (
+                    {(consentModalOrder.consent.clauses && consentModalOrder.consent.clauses.length > 0
+                      ? consentModalOrder.consent.clauses
+                      : TREK_TERMS_AND_CONDITIONS
+                    ).length}
+                    )
+                  </p>
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {(consentModalOrder.consent.clauses && consentModalOrder.consent.clauses.length > 0
+                      ? consentModalOrder.consent.clauses
+                      : TREK_TERMS_AND_CONDITIONS
+                    ).map((clause) => (
+                      <div
+                        key={clause.num}
+                        className="px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white text-xs">
+                            {clause.num}. {clause.title}
+                          </span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                            ✓ {clause.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-white/65 leading-relaxed">{clause.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 text-white/65 leading-relaxed">
+                  This booking was placed before explicit consent timestamp logging was enabled. The
+                  participant still ticked the mandatory{" "}
+                  <strong className="text-white">&ldquo;{TREK_CONSENT_CHECKBOX_LABEL}&rdquo;</strong>{" "}
+                  checkbox at checkout, covering the terms below:
+                </div>
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {TREK_TERMS_AND_CONDITIONS.map((clause) => (
+                    <div
+                      key={clause.num}
+                      className="px-3.5 py-2 rounded-xl bg-white/[0.02] border border-white/5 space-y-0.5"
+                    >
+                      <span className="font-semibold text-white/85 text-[11px] block">
+                        {clause.num}. {clause.title}
+                      </span>
+                      <p className="text-[11px] text-white/50 leading-relaxed">{clause.body}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Participant Medical Declarations */}
+            {consentModalOrder.persons && consentModalOrder.persons.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-white/50">
+                  Registered Participants ({consentModalOrder.persons.length})
+                </p>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {consentModalOrder.persons.map((p, idx) => (
+                    <div
+                      key={idx}
+                      className="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/5 text-xs flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-semibold text-white">{p.name}</span>
+                        <span className="text-white/40 ml-1.5">
+                          ({p.age ? `${p.age}y` : "-"} · {p.gender || "-"})
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-amber-300/90">
+                        {p.medicalConditions ? `Medical: ${p.medicalConditions}` : "No medical notes"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-white/10 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setConsentModalOrder(null)}
+                className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════
           MODAL: BOOKING FINANCIALS (DISCOUNT, PAID, REMAINING)

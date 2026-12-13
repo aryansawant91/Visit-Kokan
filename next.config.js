@@ -37,11 +37,32 @@ const nextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
+      {
+        source: '/images/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=2592000, stale-while-revalidate=86400',
+          },
+        ],
+      },
+      {
+        source: '/icons/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
     ];
   },
   images: {
-    formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 604800,
+    // Use single modern format (webp) + trimmed sizes + 30-day TTL to cut Vercel Image Transformations & Cache writes
+    formats: ['image/webp'],
+    minimumCacheTTL: 2592000,
+    deviceSizes: [640, 828, 1080, 1200, 1920],
+    imageSizes: [64, 128, 256, 384],
     remotePatterns: [
       {
         protocol: 'https',

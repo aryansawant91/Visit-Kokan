@@ -11,14 +11,15 @@ interface Props {
   targetType: "destination" | "trek" | "listing" | "product";
   targetId: string;
   targetName?: string;
+  openFormTrigger?: number;
 }
 
 type FilterOption = "all" | "5star" | "family" | "couple";
 
-export default function ReviewList({ targetType, targetId, targetName }: Props) {
+export default function ReviewList({ targetType, targetId, targetName, openFormTrigger }: Props) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [stats, setStats] = useState<ReviewStats>({
-    averageRating: 4.9,
+    averageRating: 0,
     totalReviews: 0,
     breakdown: [5, 4, 3, 2, 1].map((s) => ({ star: s, count: 0, percent: 0 })),
   });
@@ -30,6 +31,12 @@ export default function ReviewList({ targetType, targetId, targetName }: Props) 
   useEffect(() => {
     fetchReviews();
   }, [targetType, targetId]);
+
+  useEffect(() => {
+    if (openFormTrigger && openFormTrigger > 0) {
+      setShowForm(true);
+    }
+  }, [openFormTrigger]);
 
   const fetchReviews = async () => {
     try {

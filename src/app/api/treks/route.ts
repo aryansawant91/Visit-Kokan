@@ -1,16 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb as db } from "@/lib/firebaseAdmin";
-
-function isAuthorizedAdmin(req: NextRequest): boolean {
-  try {
-    const cookie = req.cookies.get("vk_session")?.value;
-    if (cookie) {
-      const session = JSON.parse(cookie);
-      if (session?.role === "admin") return true;
-    }
-  } catch {}
-  return false;
-}
+import { isAuthorizedAdmin } from "@/lib/apiAuth";
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug");

@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
       trekName,
       trekDate,
       persons,
+      consent,
       trekSlug,
       whatsappGroupLink,
     } = body;
@@ -106,6 +107,20 @@ export async function POST(req: NextRequest) {
       orderData.trekName = trekName;
       orderData.trekDate = trekDate;
       orderData.persons = persons;
+      if (consent && typeof consent === "object") {
+        orderData.consent = {
+          accepted: Boolean(consent.accepted),
+          acceptedAt: consent.acceptedAt || now,
+          acceptedBy: consent.acceptedBy || userName || null,
+          termsVersion: consent.termsVersion || "2026-12",
+          checkboxLabel: consent.checkboxLabel || "I agree to the Terms & Cancellation Policy",
+          ...(Array.isArray(consent.clauses) ? { clauses: consent.clauses } : {}),
+          riskWaiver: Boolean(consent.riskWaiver ?? true),
+          medicalFitness: Boolean(consent.medicalFitness ?? true),
+          cancellationPolicy: Boolean(consent.cancellationPolicy ?? true),
+          safetyGuidelines: Boolean(consent.safetyGuidelines ?? true),
+        };
+      }
       orderData.trekSlug = trekSlug;
       // Sanitize whatsappGroupLink to avoid phishing links
       if (whatsappGroupLink && typeof whatsappGroupLink === "string" && whatsappGroupLink.startsWith("https://chat.whatsapp.com/")) {

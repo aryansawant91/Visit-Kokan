@@ -25,6 +25,26 @@ export interface TrekPerson {
   medicalConditions?: string;
 }
 
+export interface TrekConsentClauseSnapshot {
+  num: string;
+  title: string;
+  badge: string;
+  body: string;
+}
+
+export interface TrekConsent {
+  accepted: boolean;
+  acceptedAt: string;
+  acceptedBy?: string;
+  termsVersion?: string;
+  checkboxLabel?: string;
+  clauses?: TrekConsentClauseSnapshot[];
+  riskWaiver?: boolean;
+  medicalFitness?: boolean;
+  cancellationPolicy?: boolean;
+  safetyGuidelines?: boolean;
+}
+
 export interface DeliveryAddress {
   fullName: string;
   phone: string;
@@ -55,6 +75,7 @@ export interface Order {
   pickupLocation?: string;
   userPhone?: string;
   persons?: TrekPerson[];
+  consent?: TrekConsent;
   trekSlug?: string;
   whatsappGroupLink?: string | null;
 

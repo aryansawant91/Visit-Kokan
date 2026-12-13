@@ -115,10 +115,15 @@ export default function DestinationsPage() {
     }
   };
 
-  // Restore page from query param or sessionStorage on mount
+  // Restore page, category, and region from query params on mount
   useEffect(() => {
     if (typeof window === "undefined") return;
     const sp = new URLSearchParams(window.location.search);
+    const catParam = sp.get("category");
+    const regParam = sp.get("region");
+    if (catParam) setSelectedCategory(catParam);
+    if (regParam) setSelectedRegion(regParam);
+
     const pParam = sp.get("page") || sp.get("fromPage");
     const savedPage = pParam
       ? parseInt(pParam, 10)

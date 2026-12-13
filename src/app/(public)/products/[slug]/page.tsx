@@ -27,6 +27,7 @@ import ProductHeroCarousel from "@/components/products/ProductHeroCarousel";
 import ProductTabs from "@/components/products/ProductTabs";
 import ProductDetailLoading from "./loading";
 import { trackGAEvent } from "@/lib/analytics";
+import { SITE_URL } from "@/constants/contact";
 
 const RECENTLY_VIEWED_KEY = "kokan_recently_viewed";
 
@@ -163,8 +164,44 @@ export default function ProductDetailPage() {
       ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
       : null;
 
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description,
+    image: allImages,
+    sku: product.id,
+    brand: {
+      "@type": "Brand",
+      name: product.vendorName || "Visit Kokan",
+    },
+    offers: {
+      "@type": "Offer",
+      url: `${SITE_URL}/products/${product.slug}`,
+      priceCurrency: "INR",
+      price: product.price,
+      availability:
+        product.stock === undefined || product.stock > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+    },
+    ...(product.rating
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: product.rating,
+            reviewCount: product.reviewCount || 1,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="min-h-screen bg-[#dce5da] sm:py-6 sm:px-4 lg:py-8 lg:px-8 flex justify-center items-start">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
       <Toaster position="top-center" />
 
       {/* ── Outer App-Style Canvas Frame (Phone canvas on mobile, luxury 12-col desktop layout on lg+) ── */}

@@ -29,6 +29,8 @@ import {
   ChevronDown,
   FileText,
   Sparkles,
+  Inbox,
+  MousePointerClick,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -106,6 +108,8 @@ const navSections: NavSection[] = [
           { href: "/admin/marketing/messages", label: "Send Trek Messages", icon: Send },
           { href: "/admin/marketing/content-calendar", label: "Content Calendar", icon: CalendarDays },
           { href: "/admin/marketing/leads", label: "Trek Enquiries", icon: Users },
+          { href: "/admin/inquiries", label: "Contact Inquiries", icon: Inbox },
+          { href: "/admin/cta-analytics", label: "Trending CTA Clicks", icon: MousePointerClick },
           { href: "/admin/ai-questions", label: "AI Chat Questions", icon: Sparkles },
           { href: "/admin/coupons", label: "Coupons & Deals", icon: Tag },
         ],

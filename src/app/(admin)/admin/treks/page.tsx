@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus, Pencil, Trash2, Star, StarOff,
   X, Loader2, ChevronDown, ChevronUp, Check, Upload,
-  Eye, EyeOff, BookOpen, BookX,
+  Eye, EyeOff, BookOpen, BookX, Search, RefreshCw,
+  ChevronLeft, ChevronRight, AlertCircle, MessageCircle,
 } from "lucide-react";
+import { SITE_URL } from "@/constants/contact";
 
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { storage } from "@/lib/firebase";
@@ -127,17 +129,107 @@ export default function AdminTreksPage() {
     setSections((s) => ({ ...s, [key]: !s[key] }));
 
   const [uploadingImages, setUploadingImages] = useState<Record<number, boolean>>({});
+  const [fetchError, setFetchError] = useState("");
+
+  // Search, Filters & Pagination
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterRegion, setFilterRegion] = useState("all");
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [filterDifficulty, setFilterDifficulty] = useState("all");
+  const [filterStatus, setFilterStatus] = useState<"all" | "published" | "hidden" | "bookable" | "featured">("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
-  const fetchTreks = async () => {
-    setLoading(true);
-    const res = await fetch("/api/treks?all=true");
-    const data = await res.json();
-    setTreks(Array.isArray(data) ? data : []);
-    setLoading(false);
+  const fetchTreks = async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
+    setFetchError("");
+    try {
+      const res = await fetch("/api/treks?all=true");
+      if (!res.ok) throw new Error("Failed to load treks");
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : [];
+      setTreks(list);
+      try {
+        sessionStorage.setItem("vk_admin_treks_cache", JSON.stringify(list));
+      } catch {}
+    } catch (err: any) {
+      setFetchError(err?.message || "Could not load treks. Please retry.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { fetchTreks(); }, []);
+  useEffect(() => {
+    let hasCached = false;
+    try {
+      const cached = sessionStorage.getItem("vk_admin_treks_cache");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTreks(parsed);
+          setLoading(false);
+          hasCached = true;
+        }
+      }
+    } catch {}
+    fetchTreks(!hasCached);
+  }, []);
+
+  const filteredTreks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return treks.filter((t) => {
+      if (filterRegion !== "all" && (t.region || "").toLowerCase() !== filterRegion.toLowerCase()) {
+        return false;
+      }
+      if (filterCategory !== "all" && t.category !== filterCategory) {
+        return false;
+      }
+      if (filterDifficulty !== "all" && t.difficulty !== filterDifficulty) {
+        return false;
+      }
+      if (filterStatus === "published" && !t.approved) return false;
+      if (filterStatus === "hidden" && t.approved) return false;
+      if (filterStatus === "bookable" && !(t.isBookable && t.bookingStatus === "open")) return false;
+      if (filterStatus === "featured" && !t.featured) return false;
+
+      if (!q) return true;
+      return (
+        t.name?.toLowerCase().includes(q) ||
+        t.slug?.toLowerCase().includes(q) ||
+        t.region?.toLowerCase().includes(q) ||
+        t.startPoint?.toLowerCase().includes(q) ||
+        t.endPoint?.toLowerCase().includes(q)
+      );
+    });
+  }, [treks, searchQuery, filterRegion, filterCategory, filterDifficulty, filterStatus]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTreks.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedTreks = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredTreks.slice(start, start + pageSize);
+  }, [filteredTreks, safePage, pageSize]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterRegion, filterCategory, filterDifficulty, filterStatus, pageSize]);
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    filterRegion !== "all" ||
+    filterCategory !== "all" ||
+    filterDifficulty !== "all" ||
+    filterStatus !== "all";
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setFilterRegion("all");
+    setFilterCategory("all");
+    setFilterDifficulty("all");
+    setFilterStatus("all");
+    setCurrentPage(1);
+  };
 
   // ── Open form ──────────────────────────────────────────────────────────────
   const openCreate = () => {
@@ -300,52 +392,93 @@ export default function AdminTreksPage() {
 
   // ── Toggle featured ────────────────────────────────────────────────────────
   const toggleFeatured = async (trek: Trek) => {
-    await fetch("/api/treks", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: trek.id, featured: !trek.featured }),
-    });
-    fetchTreks();
+    try {
+      const res = await fetch("/api/treks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: trek.id, featured: !trek.featured }),
+      });
+      if (!res.ok) throw new Error("Failed to update featured status");
+      setTreks((prev) =>
+        prev.map((t) => (t.id === trek.id ? { ...t, featured: !t.featured } : t))
+      );
+    } catch (err: any) {
+      setFetchError(err?.message || "Failed to update featured status");
+    }
   };
 
   // ── Toggle approved (publish/unpublish) ────────────────────────────────────
   const toggleApproved = async (trek: Trek) => {
     setActionLoading(trek.id + "-approved");
-    await fetch("/api/treks", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: trek.id, approved: !trek.approved }),
-    });
-    await fetchTreks();
-    setActionLoading(null);
+    try {
+      const res = await fetch("/api/treks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: trek.id, approved: !trek.approved }),
+      });
+      if (!res.ok) throw new Error("Failed to update publish status");
+      setTreks((prev) =>
+        prev.map((t) => (t.id === trek.id ? { ...t, approved: !t.approved } : t))
+      );
+    } catch (err: any) {
+      setFetchError(err?.message || "Failed to update publish status");
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   // ── Toggle booking open/closed ─────────────────────────────────────────────
   const toggleBooking = async (trek: Trek) => {
     const isOpen = trek.isBookable && trek.bookingStatus === "open";
+    const nextBookable = !isOpen;
+    const nextStatus = isOpen ? "coming_soon" : "open";
     setActionLoading(trek.id + "-booking");
-    await fetch("/api/treks", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: trek.id,
-        isBookable: !isOpen,
-        bookingStatus: isOpen ? "coming_soon" : "open",
-      }),
-    });
-    await fetchTreks();
-    setActionLoading(null);
+    try {
+      const res = await fetch("/api/treks", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: trek.id,
+          isBookable: nextBookable,
+          bookingStatus: nextStatus,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to update booking status");
+      }
+      setTreks((prev) => {
+        const updated = prev.map((t) =>
+          t.id === trek.id
+            ? { ...t, isBookable: nextBookable, bookingStatus: nextStatus }
+            : t
+        );
+        try {
+          sessionStorage.setItem("vk_admin_treks_cache", JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+    } catch (err: any) {
+      setFetchError(err?.message || "Failed to toggle booking status");
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   // ── Delete ─────────────────────────────────────────────────────────────────
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
-    await fetch("/api/treks", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    fetchTreks();
+    try {
+      const res = await fetch("/api/treks", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error("Failed to delete trek");
+      await fetchTreks(false);
+    } catch (err: any) {
+      setFetchError(err?.message || "Failed to delete trek");
+    }
   };
 
   // ── Difficulty badge ───────────────────────────────────────────────────────
@@ -361,19 +494,33 @@ export default function AdminTreksPage() {
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
 
       {/* Header */}
-      <div className="flex items-center justify-between" id="trek-form-top">
+      <div className="flex flex-wrap items-center justify-between gap-3" id="trek-form-top">
         <div>
           <h1 className="text-2xl font-bold text-kokan-earth">🥾 Treks</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{treks.length} trek{treks.length !== 1 ? "s" : ""} total</p>
+          <p className="text-sm text-gray-500 mt-0.5">
+            {treks.length} trek{treks.length !== 1 ? "s" : ""} total
+            {hasActiveFilters ? ` · ${filteredTreks.length} matching filters` : ""}
+          </p>
         </div>
-        {!showForm && (
+        <div className="flex items-center gap-2">
           <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 bg-kokan-green text-white rounded-xl font-semibold text-sm hover:bg-kokan-green/90 transition-colors"
+            type="button"
+            onClick={() => fetchTreks(true)}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-2.5 border border-gray-200 bg-white text-gray-700 rounded-xl font-semibold text-xs hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <Plus size={16} /> Add Trek
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <span>Refresh</span>
           </button>
-        )}
+          {!showForm && (
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2.5 bg-kokan-green text-white rounded-xl font-semibold text-sm hover:bg-kokan-green/90 transition-colors cursor-pointer"
+            >
+              <Plus size={16} /> Add Trek
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── Form ────────────────────────────────────────────────────────────── */}
@@ -750,6 +897,135 @@ export default function AdminTreksPage() {
         </div>
       )}
 
+      {/* ── Search & Filter Bar ───────────────────────────────────────────────── */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          {/* Search Input */}
+          <div className="relative sm:col-span-2">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search trek name, slug, region, start point..."
+              className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-kokan-green/30"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          {/* Region Filter */}
+          <select
+            value={filterRegion}
+            onChange={(e) => setFilterRegion(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-kokan-green/30"
+          >
+            <option value="all">All Regions</option>
+            {REGIONS.map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+
+          {/* Category Filter */}
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-kokan-green/30"
+          >
+            <option value="all">All Categories</option>
+            {CATEGORIES.map((c) => (
+              <option key={c.value} value={c.value}>{c.label}</option>
+            ))}
+          </select>
+
+          {/* Difficulty Filter */}
+          <select
+            value={filterDifficulty}
+            onChange={(e) => setFilterDifficulty(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-kokan-green/30"
+          >
+            <option value="all">All Difficulties</option>
+            {DIFFICULTIES.map((d) => (
+              <option key={d} value={d}>{d.charAt(0).toUpperCase() + d.slice(1)}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Status Pills & Page Size */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { value: "all", label: "All" },
+                { value: "published", label: "Published" },
+                { value: "hidden", label: "Hidden" },
+                { value: "bookable", label: "Booking Open" },
+                { value: "featured", label: "Featured" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => setFilterStatus(tab.value)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  filterStatus === tab.value
+                    ? "bg-kokan-green text-white"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-2.5 py-1 rounded-full text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-gray-500">
+            <span>Per page:</span>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="px-2 py-1 rounded-lg border border-gray-200 text-xs bg-white font-semibold text-kokan-earth"
+            >
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Fetch Error Banner */}
+      {fetchError && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-red-700 font-medium">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchTreks(true)}
+            className="px-3 py-1.5 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* ── Trek list ────────────────────────────────────────────────────────── */}
       {loading ? (
         <div className="space-y-3">
@@ -762,18 +1038,37 @@ export default function AdminTreksPage() {
           <p className="text-4xl mb-3">🥾</p>
           <p className="font-medium">No treks yet. Add the first one above.</p>
         </div>
+      ) : filteredTreks.length === 0 ? (
+        <div className="text-center py-14 bg-white rounded-2xl border border-gray-200 space-y-3">
+          <p className="text-3xl">🔍</p>
+          <p className="font-semibold text-kokan-earth text-sm">No treks match your search or filters</p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="px-4 py-2 bg-kokan-green text-white rounded-xl text-xs font-bold cursor-pointer"
+          >
+            Reset Filters
+          </button>
+        </div>
       ) : (
         <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-          <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">All Treks</p>
+          <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex items-center justify-between gap-2">
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+              Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredTreks.length)} of {filteredTreks.length} Trek{filteredTreks.length !== 1 ? "s" : ""}
+            </p>
+            {totalPages > 1 && (
+              <span className="text-xs font-semibold text-gray-500">
+                Page {safePage} of {totalPages}
+              </span>
+            )}
           </div>
           <div className="divide-y divide-gray-100">
-            {treks.map((trek) => (
+            {paginatedTreks.map((trek) => (
               <div key={trek.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
                 <div className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 bg-gray-100">
                   {trek.images?.[0] ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={trek.images[0]} alt={trek.name} className="w-full h-full object-cover" />
+                    <img src={trek.images[0]} alt={trek.name} loading="lazy" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-2xl">🥾</div>
                   )}
@@ -812,6 +1107,22 @@ export default function AdminTreksPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
+                  {/* Share Direct Review Link to WhatsApp */}
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `Thanks for joining ${trek.name} with Visit Kokan! Share your review & photos here: ${SITE_URL.replace(/\/$/, "")}/treks/${trek.slug}?review=1`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      const reviewUrl = `${SITE_URL.replace(/\/$/, "")}/treks/${trek.slug}?review=1`;
+                      navigator.clipboard?.writeText(reviewUrl).catch(() => {});
+                    }}
+                    title="Share direct review link to WhatsApp group (also copies link)"
+                    className="p-2 rounded-lg text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366]/20 transition-colors"
+                  >
+                    <MessageCircle size={16} />
+                  </a>
                   {/* Publish toggle */}
                   <button
                     onClick={() => toggleApproved(trek)}
@@ -857,6 +1168,57 @@ export default function AdminTreksPage() {
               </div>
             ))}
           </div>
+
+          {/* ── Pagination Controls ── */}
+          {totalPages > 1 && (
+            <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs text-gray-500">
+                Page <strong className="text-kokan-earth">{safePage}</strong> of{" "}
+                <strong className="text-kokan-earth">{totalPages}</strong> ({filteredTreks.length} total)
+              </p>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                  disabled={safePage === 1}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-gray-200 text-kokan-earth hover:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                >
+                  <ChevronLeft size={14} /> Prev
+                </button>
+
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                  .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                  .map((p, idx, arr) => (
+                    <span key={p} className="flex items-center gap-1">
+                      {idx > 0 && arr[idx - 1] !== p - 1 && (
+                        <span className="px-1 text-xs text-gray-400">…</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(p)}
+                        className={`w-8 h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          p === safePage
+                            ? "bg-kokan-green text-white"
+                            : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-100"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    </span>
+                  ))}
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+                  disabled={safePage === totalPages}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-kokan-green text-white hover:bg-kokan-green/90 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                >
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

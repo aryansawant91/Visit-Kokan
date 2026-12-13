@@ -26,6 +26,41 @@ import { trackGAEvent } from "@/lib/analytics";
 import { useCart } from "@/context/CartContext";
 import BusinessListingBanner from "./BusinessListingBanner";
 
+// Set to false to instantly revert the homepage to the classic horizontal-scroll layout.
+// You can also preview the classic layout anytime via "/?layout=classic".
+const USE_ENHANCED_DISCOVERY_LAYOUT = false;
+
+const REGION_EXPLORER_HUBS = [
+  {
+    name: "Alibaug & Raigad",
+    region: "Raigad",
+    subtitle: "Beaches, Kolaba & Murud Janjira",
+    emoji: "🏰",
+    accent: "from-emerald-900 to-teal-800",
+  },
+  {
+    name: "Dapoli & Guhagar",
+    region: "Ratnagiri",
+    subtitle: "Dolphin watching & quiet shores",
+    emoji: "🐬",
+    accent: "from-[#113822] to-emerald-800",
+  },
+  {
+    name: "Ratnagiri & Ganpatipule",
+    region: "Ratnagiri",
+    subtitle: "Temples, cliffs & mango orchards",
+    emoji: "🛕",
+    accent: "from-amber-900 to-orange-800",
+  },
+  {
+    name: "Malvan & Tarkarli",
+    region: "Sindhudurg",
+    subtitle: "Scuba, Sindhudurg Fort & backwaters",
+    emoji: "🤿",
+    accent: "from-sky-900 to-cyan-800",
+  },
+];
+
 const TRAVEL_CATEGORIES = [
   { label: "All", emoji: "🗺️", value: "all" },
   { label: "Destinations", emoji: "🏖️", value: "destinations" },
@@ -228,31 +263,44 @@ function HorizontalScroll({ children }: { children: React.ReactNode }) {
   );
 }
 
-function DestinationCard({ dest }: { dest: DestinationItem }) {
+function DestinationCard({
+  dest,
+  gridMode = false,
+}: {
+  dest: DestinationItem;
+  gridMode?: boolean;
+}) {
   const [imgErr, setImgErr] = useState(false);
   return (
-    <Link href={`/destinations/${dest.slug}`} className="flex-shrink-0 snap-start">
-      <div className="w-40 sm:w-48 rounded-2xl overflow-hidden border border-kokan-sand/20 hover:shadow-md transition-all">
-        <div className="relative h-28 bg-emerald-950/20">
+    <Link
+      href={`/destinations/${dest.slug}`}
+      className={gridMode ? "block group" : "flex-shrink-0 snap-start group"}
+    >
+      <div
+        className={`${
+          gridMode ? "w-full" : "w-40 sm:w-48"
+        } rounded-2xl overflow-hidden border border-kokan-sand/25 bg-white hover:border-kokan-green/40 hover:shadow-md transition-all`}
+      >
+        <div className="relative h-28 sm:h-32 bg-emerald-950/20">
           {!imgErr && dest.image ? (
             <Image
               src={dest.image}
               alt={dest.name}
               fill
-              sizes="(max-width: 640px) 160px, 192px"
+              sizes="(max-width: 640px) 180px, 240px"
               unoptimized={!isWhitelistedRemote(dest.image)}
               onError={() => setImgErr(true)}
-              className="object-cover"
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1B4332] to-[#081C15] text-2xl">
               🏖️
             </div>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-          <div className="absolute bottom-2 left-2 right-2">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+          <div className="absolute bottom-2 left-2.5 right-2.5">
             <p className="text-white font-semibold text-sm truncate">{dest.name}</p>
-            <p className="text-white/70 text-xs flex items-center gap-0.5">
+            <p className="text-white/75 text-xs flex items-center gap-0.5">
               <MapPin className="w-2.5 h-2.5 flex-shrink-0" /> {dest.region}
             </p>
           </div>
@@ -266,10 +314,15 @@ function DestinationCard({ dest }: { dest: DestinationItem }) {
             {dest.rating}
           </div>
         </div>
-        <div className="bg-white px-3 py-2">
-          <span className="text-xs text-kokan-earth/60 bg-kokan-sand/20 px-2 py-0.5 rounded-full">
+        <div className="bg-white px-3 py-2 flex items-center justify-between gap-1.5">
+          <span className="text-[11px] text-kokan-earth/65 bg-kokan-sand/20 px-2 py-0.5 rounded-full truncate">
             {dest.tag}
           </span>
+          {gridMode && (
+            <span className="text-[11px] font-bold text-kokan-green group-hover:translate-x-0.5 transition-transform shrink-0">
+              Guide →
+            </span>
+          )}
         </div>
       </div>
     </Link>
@@ -575,6 +628,15 @@ export default function TravelTab() {
   const [dynamicBanners, setDynamicBanners] = useState<Banner[]>([]);
   const [failedBannerImages, setFailedBannerImages] = useState<Record<string, boolean>>({});
   const [activeCategory, setActiveCategory] = useState("all");
+  const [classicModeOverride, setClassicModeOverride] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    setClassicModeOverride(sp.get("layout") === "classic");
+  }, []);
+
+  const enhancedLayout = USE_ENHANCED_DISCOVERY_LAYOUT && !classicModeOverride;
   const [destinations, setDestinations] = useState<DestinationItem[]>(FALLBACK_DESTINATIONS);
   const [destinationsLoading, setDestinationsLoading] = useState(true);
   const [treks, setTreks] = useState<Trek[]>([]);
@@ -907,31 +969,177 @@ export default function TravelTab() {
           </div>
         </div>
 
+        {/* Quick Trip Actions Bar (Enhanced Discovery Layout) */}
+        {enhancedLayout && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            {[
+              {
+                title: "Beaches Guide",
+                sub: "Pristine shores & sunsets",
+                emoji: "🏖️",
+                href: "/destinations?category=beach",
+              },
+              {
+                title: "Upcoming Treks",
+                sub: "Guided Sahyadri batches",
+                emoji: "🧗",
+                href: "/treks",
+              },
+              {
+                title: "Coastal Homestays",
+                sub: "Verified wadas & stays",
+                emoji: "🏡",
+                href: "/listings?category=homestay",
+              },
+              {
+                title: "Interactive Map",
+                sub: "Routes, forts & ferries",
+                emoji: "🗺️",
+                href: "/map",
+              },
+            ].map((card) => (
+              <Link
+                key={card.title}
+                href={card.href}
+                className="group bg-white rounded-2xl p-3.5 border border-kokan-sand/30 hover:border-kokan-green/45 hover:shadow-md transition-all flex items-center gap-3"
+              >
+                <span className="w-10 h-10 rounded-xl bg-kokan-cream/60 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
+                  {card.emoji}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-kokan-earth truncate group-hover:text-kokan-green transition-colors">
+                    {card.title}
+                  </p>
+                  <p className="text-[11px] text-kokan-earth/55 truncate">{card.sub}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
         {/* 1. Destinations Section */}
         {showDestinations && (
-          <div>
-            <div className="flex items-center justify-between mb-3">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-semibold text-kokan-earth flex items-center gap-2">
+                  🏖️ Top Destinations
+                </h2>
+                {enhancedLayout && (
+                  <p className="text-[11px] text-kokan-earth/55">
+                    Tap any destination for photos, routes, timings &amp; nearby stays
+                  </p>
+                )}
+              </div>
+              <Link
+                href={
+                  activeCategory === "beaches"
+                    ? "/destinations?category=beach"
+                    : activeCategory === "forts"
+                    ? "/destinations?category=fort"
+                    : activeCategory === "temples"
+                    ? "/destinations?category=temple"
+                    : "/destinations"
+                }
+                className="text-xs text-kokan-green flex items-center gap-1 font-bold hover:underline shrink-0"
+              >
+                See all <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {enhancedLayout ? (
+              <>
+                {destinationsLoading ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <DestinationCardSkeleton key={i} />
+                    ))}
+                  </div>
+                ) : filteredDestinations.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {filteredDestinations.slice(0, 8).map((dest) => (
+                      <DestinationCard key={dest.slug} dest={dest} gridMode />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-kokan-earth/40 py-4">
+                    No destinations found for this category.
+                  </p>
+                )}
+
+                <div className="pt-1">
+                  <Link
+                    href={
+                      activeCategory === "beaches"
+                        ? "/destinations?category=beach"
+                        : activeCategory === "forts"
+                        ? "/destinations?category=fort"
+                        : activeCategory === "temples"
+                        ? "/destinations?category=temple"
+                        : "/destinations"
+                    }
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-kokan-green hover:bg-kokan-green/90 text-white text-xs font-bold shadow-xs transition-all"
+                  >
+                    <span>
+                      Explore All{" "}
+                      {activeCategory === "beaches"
+                        ? "Konkan Beaches"
+                        : activeCategory === "forts"
+                        ? "Sea & Hill Forts"
+                        : activeCategory === "temples"
+                        ? "Temples"
+                        : `${destinations.length}+ Konkan Destinations`}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <HorizontalScroll>
+                {destinationsLoading ? (
+                  Array.from({ length: 6 }).map((_, i) => <DestinationCardSkeleton key={i} />)
+                ) : filteredDestinations.length > 0 ? (
+                  filteredDestinations.map((dest) => <DestinationCard key={dest.slug} dest={dest} />)
+                ) : (
+                  <p className="text-sm text-kokan-earth/40 py-4">
+                    No destinations found for this category.
+                  </p>
+                )}
+              </HorizontalScroll>
+            )}
+          </div>
+        )}
+
+        {/* Explore Konkan by District / Region Grid (Enhanced Discovery Layout) */}
+        {enhancedLayout && activeCategory === "all" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
               <h2 className="font-semibold text-kokan-earth flex items-center gap-2">
-                🏖️ Top Destinations
+                📍 Explore by Coastal Hub
               </h2>
               <Link
                 href="/destinations"
                 className="text-xs text-kokan-green flex items-center gap-1 font-medium hover:underline"
               >
-                See all <ChevronRight className="w-3.5 h-3.5" />
+                All Regions <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-            <HorizontalScroll>
-              {destinationsLoading ? (
-                Array.from({ length: 6 }).map((_, i) => <DestinationCardSkeleton key={i} />)
-              ) : filteredDestinations.length > 0 ? (
-                filteredDestinations.map((dest) => <DestinationCard key={dest.slug} dest={dest} />)
-              ) : (
-                <p className="text-sm text-kokan-earth/40 py-4">
-                  No destinations found for this category.
-                </p>
-              )}
-            </HorizontalScroll>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {REGION_EXPLORER_HUBS.map((hub) => (
+                <Link
+                  key={hub.name}
+                  href={`/destinations?region=${encodeURIComponent(hub.region)}`}
+                  className={`group relative overflow-hidden rounded-2xl p-4 bg-gradient-to-br ${hub.accent} text-white shadow-xs hover:shadow-md transition-all`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <span className="text-2xl">{hub.emoji}</span>
+                    <ArrowRight className="w-4 h-4 text-white/70 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                  <h3 className="font-bold text-sm leading-tight">{hub.name}</h3>
+                  <p className="text-[11px] text-white/75 mt-1 leading-snug">{hub.subtitle}</p>
+                </Link>
+              ))}
+            </div>
           </div>
         )}
 

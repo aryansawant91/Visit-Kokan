@@ -13,6 +13,7 @@ import Link from "next/link";
 import BlogCard from "@/components/blog/BlogCard";
 import LanguageToggle from "@/components/ui/LanguageToggle";
 import { useMarathiReader } from "@/hooks/useMarathiReader";
+import { SITE_URL } from "@/constants/contact";
 
 export default function BlogDetailPage() {
   const { slug } = useParams();
@@ -125,6 +126,33 @@ export default function BlogDetailPage() {
       </div>
 
       <article className="max-w-4xl mx-auto px-4 py-10">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "BlogPosting",
+              headline: blog.title,
+              description: blog.excerpt || blog.title,
+              image: blog.coverImage ? [blog.coverImage] : undefined,
+              datePublished: blog.createdAt,
+              dateModified: blog.updatedAt || blog.createdAt,
+              author: {
+                "@type": "Person",
+                name: blog.authorName || "Visit Kokan Editorial",
+              },
+              publisher: {
+                "@type": "Organization",
+                name: "Visit Kokan",
+                url: SITE_URL,
+              },
+              mainEntityOfPage: {
+                "@type": "WebPage",
+                "@id": `${SITE_URL}/blogs/${blog.slug}`,
+              },
+            }),
+          }}
+        />
         <div className="flex items-center gap-3 mb-5 flex-wrap">
           <span className="bg-kokan-green/10 text-kokan-green text-xs font-medium px-3 py-1 rounded-full">
             {category?.emoji} {category?.label}

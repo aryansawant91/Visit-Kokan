@@ -5,7 +5,8 @@ export type GAKeyEventName =
   | "map_route_calculated"
   | "trip_planner_generated"
   | "ferry_schedule_view"
-  | "banner_cta_click";
+  | "banner_cta_click"
+  | "trek_book_click";
 
 export function trackGAEvent(
   eventName: GAKeyEventName,
@@ -20,6 +21,16 @@ export function trackGAEvent(
       }
     }
     sendGAEvent("event", eventName, cleanParams);
+    fetch("/api/analytics/cta-click", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventName,
+        params: cleanParams,
+        pagePath: window.location.pathname,
+      }),
+      keepalive: true,
+    }).catch(() => {});
   } catch {
     // Never block user interaction if analytics is unavailable or blocked
   }

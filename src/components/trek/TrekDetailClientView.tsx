@@ -9,7 +9,7 @@ import {
   Wind, Umbrella, Castle, Calendar, Clock,
   Package, Ruler, Users, Check, Flag,
   ShieldCheck, Bus, Utensils, MessageCircle,
-  HelpCircle, AlertCircle
+  HelpCircle, AlertCircle, Star, Pencil
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Trek } from "@/types/trek";
@@ -70,16 +70,24 @@ function ScrollDeferredSection({
   children,
   placeholder,
   rootMargin = "250px",
+  forceRender = false,
 }: {
   children: React.ReactNode;
   placeholder?: React.ReactNode;
   rootMargin?: string;
+  forceRender?: boolean;
 }) {
-  const [isInView, setIsInView] = useState(false);
+  const [isInView, setIsInView] = useState(forceRender);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (forceRender) {
+      setIsInView(true);
+    }
+  }, [forceRender]);
+
+  useEffect(() => {
+    if (forceRender || typeof window === "undefined") return;
 
     if (!("IntersectionObserver" in window)) {
       setIsInView(true);
@@ -101,7 +109,7 @@ function ScrollDeferredSection({
     }
 
     return () => observer.disconnect();
-  }, [rootMargin]);
+  }, [rootMargin, forceRender]);
 
   return (
     <div ref={containerRef}>
@@ -147,6 +155,46 @@ export default function TrekDetailClientView({
     `Hello Visit Kokan! I have questions regarding the "${trek.name}" trek expedition (₹1,499).`
   )}`;
 
+  const [reviewsForceRender, setReviewsForceRender] = useState(false);
+  const [writeReviewTrigger, setWriteReviewTrigger] = useState(0);
+
+  const jumpToReviews = (openWriteForm = false) => {
+    setReviewsForceRender(true);
+    if (openWriteForm) {
+      setWriteReviewTrigger((n) => n + 1);
+    }
+    setTimeout(() => {
+      const el = document.getElementById("trek-reviews-anchor");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 100);
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const hash = window.location.hash;
+    const wantsReview =
+      sp.get("review") === "1" ||
+      sp.get("writeReview") === "1" ||
+      hash === "#write-review" ||
+      hash === "#trek-reviews-anchor" ||
+      hash === "#reviews-section";
+
+    if (wantsReview) {
+      const openForm = sp.get("review") === "1" || sp.get("writeReview") === "1" || hash === "#write-review";
+      jumpToReviews(openForm);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const shareReviewOnWhatsAppUrl = `https://wa.me/?text=${encodeURIComponent(
+    `We loved trekking ${trek.name} with you! Share your experience & rating here: ${
+      typeof window !== "undefined" ? window.location.origin : "https://visitkokan.in"
+    }/treks/${trek.slug}?review=1`
+  )}`;
+
   return (
     <div className="w-full max-w-7xl mx-auto px-0 sm:px-6 lg:px-8 py-0 sm:py-6 pb-32">
       
@@ -187,9 +235,34 @@ export default function TrekDetailClientView({
                   </span>
                 </div>
 
-                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  Sahyadri Heritage
-                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => jumpToReviews(false)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-full border border-amber-200 transition-colors cursor-pointer"
+                  >
+                    <Star size={11} className="fill-amber-400 text-amber-500" />
+                    <span>Reviews</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => jumpToReviews(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-full border border-emerald-200 transition-colors cursor-pointer"
+                  >
+                    <Pencil size={11} />
+                    <span>Write Review</span>
+                  </button>
+                  <a
+                    href={shareReviewOnWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Share direct review link to WhatsApp group"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#15803d] bg-[#25D366]/10 hover:bg-[#25D366]/20 px-2.5 py-1 rounded-full border border-[#25D366]/30 transition-colors"
+                  >
+                    <MessageCircle size={11} />
+                    <span>Share Review Link</span>
+                  </a>
+                </div>
               </div>
 
               {/* Quick Specs Pills */}
@@ -406,9 +479,10 @@ export default function TrekDetailClientView({
               </ScrollDeferredSection>
             </div>
 
-            {/* Traveler Reviews & Ratings (Loaded on Scroll) */}
-            <div className="pt-3">
+            {/* Traveler Reviews & Ratings (Loaded on Scroll or Top Jump) */}
+            <div id="trek-reviews-anchor" className="pt-3 scroll-mt-20">
               <ScrollDeferredSection
+                forceRender={reviewsForceRender}
                 placeholder={
                   <div className="bg-white rounded-3xl p-6 border border-[#cadbc7] shadow-sm animate-pulse space-y-3">
                     <div className="h-5 w-44 bg-[#dce7da] rounded" />
@@ -420,6 +494,7 @@ export default function TrekDetailClientView({
                   targetType="trek"
                   targetId={trek.slug}
                   targetName={`${trek.name} Expedition`}
+                  openFormTrigger={writeReviewTrigger}
                 />
               </ScrollDeferredSection>
             </div>
