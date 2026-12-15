@@ -32,6 +32,12 @@ export async function POST(req: NextRequest) {
       cleanStr(params.route) ||
       "General";
 
+    const rawDevice = cleanStr(body?.deviceType, 16);
+    const deviceType =
+      rawDevice === "mobile" || rawDevice === "tablet" || rawDevice === "desktop"
+        ? rawDevice
+        : "desktop";
+
     const doc = {
       eventName,
       itemName,
@@ -39,6 +45,9 @@ export async function POST(req: NextRequest) {
       batchKey: cleanStr(params.batch_key, 120),
       ctaLink: cleanStr(params.cta_link, 300),
       pagePath: cleanStr(body?.pagePath, 200) || "/",
+      deviceType,
+      sessionId: cleanStr(body?.sessionId, 48),
+      trafficSource: cleanStr(body?.trafficSource, 60) || "direct",
       createdAt: new Date().toISOString(),
     };
 

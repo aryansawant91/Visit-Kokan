@@ -31,6 +31,7 @@ import {
   Sparkles,
   Inbox,
   MousePointerClick,
+  Film,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -107,6 +108,7 @@ const navSections: NavSection[] = [
           { href: "/admin/marketing", label: "Marketing Hub", icon: BarChart3 },
           { href: "/admin/marketing/messages", label: "Send Trek Messages", icon: Send },
           { href: "/admin/marketing/content-calendar", label: "Content Calendar", icon: CalendarDays },
+          { href: "/admin/marketing/reel-maker", label: "9:16 Reel Maker", icon: Film },
           { href: "/admin/marketing/leads", label: "Trek Enquiries", icon: Users },
           { href: "/admin/inquiries", label: "Contact Inquiries", icon: Inbox },
           { href: "/admin/cta-analytics", label: "Trending CTA Clicks", icon: MousePointerClick },
