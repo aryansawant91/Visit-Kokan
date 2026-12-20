@@ -2684,6 +2684,14 @@ export default function AdminOrdersPage() {
                               <span className="flex items-center gap-1 text-emerald-400 font-medium">
                                 <Phone size={12} /> {getCustomerPhone(order)}
                               </span>
+                              {order.emergencyPhone && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-semibold"
+                                  title="Emergency Contact Number"
+                                >
+                                  SOS: {order.emergencyPhone}
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => openWhatsAppModal(order)}
@@ -3628,6 +3636,14 @@ export default function AdminOrdersPage() {
                               {getCustomerPhone(order) ? (
                                 <div className="flex items-center gap-1.5">
                                   <span className="text-white/80 font-medium">{getCustomerPhone(order)}</span>
+                                  {order.emergencyPhone && (
+                                    <span
+                                      className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-semibold"
+                                      title="Emergency Contact Number"
+                                    >
+                                      SOS: {order.emergencyPhone}
+                                    </span>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => openWhatsAppModal(order)}

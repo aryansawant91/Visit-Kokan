@@ -6,14 +6,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Plus, CreditCard, Loader2,
-  Upload, Shield, Check, X,
+  Upload, Check, X,
   Users, ChevronRight, Tag, Clock,
 } from "lucide-react";
 import {
-  TREK_CONSENT_CHECKBOX_LABEL,
-  TREK_TERMS_AND_CONDITIONS,
   TREK_TERMS_VERSION,
+  type TrekAcknowledgements,
 } from "@/constants/trekConsent";
+import TrekBookingReview from "@/components/booking/TrekBookingReview";
 import { trackGAEvent } from "@/lib/analytics";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -166,7 +166,6 @@ export default function TrekBookingWidget({
 
   const [activePerson, setActivePerson] = useState(0);
   const [disclaimerModalOpen, setDisclaimerModalOpen] = useState(false);
-  const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -284,7 +283,6 @@ export default function TrekBookingWidget({
       }
       if (p.idProofUploading) errs.push(`${lbl}: ID proof is still uploading, please wait`);
     });
-    if (!agreed) errs.push("Please tick the terms and conditions checkbox to proceed");
     setErrors(errs);
     return errs.length === 0;
   };
@@ -320,7 +318,10 @@ export default function TrekBookingWidget({
 
   // ── Book (online) ────────────────────────────────────────────────────────
 
-  const handleBooking = async () => {
+  const handleBooking = async (
+    acknowledgements: TrekAcknowledgements,
+    emergencyPhone?: string
+  ) => {
     if (!validate()) return;
     setLoading(true);
 
@@ -345,6 +346,7 @@ export default function TrekBookingWidget({
           userName: effectiveName,
           userPhone: effectivePhone,
           phone: effectivePhone,
+          emergencyPhone: emergencyPhone || null,
           pickupLocation: selectedPickup,
           isGuest: !user,
           trekId, trekName, trekSlug,
@@ -364,27 +366,11 @@ export default function TrekBookingWidget({
             medicalConditions: p.medicalConditions,
             idProofUrl: p.idProofUrl,
           })),
-          consent: {
-            accepted: agreed,
-            acceptedAt: new Date().toISOString(),
-            acceptedBy: effectiveName,
-            termsVersion: TREK_TERMS_VERSION,
-            checkboxLabel: TREK_CONSENT_CHECKBOX_LABEL,
-            clauses: TREK_TERMS_AND_CONDITIONS.map(({ num, title, badge, body }) => ({
-              num,
-              title,
-              badge,
-              body,
-            })),
-            riskWaiver: true,
-            medicalFitness: true,
-            cancellationPolicy: true,
-            safetyGuidelines: true,
-          },
+          consent: { accepted: true, termsVersion: TREK_TERMS_VERSION, ...acknowledgements },
         }),
       });
       const orderData = await orderRes.json();
-      if (!orderData.razorpayOrderId) throw new Error("Order creation failed");
+      if (!orderRes.ok || !orderData.razorpayOrderId) throw new Error(orderData.error || "Order creation failed");
 
       new window.Razorpay({
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
@@ -414,14 +400,17 @@ export default function TrekBookingWidget({
       }).open();
     } catch (err) {
       console.error(err);
-      alert("Something went wrong. Try again.");
+      setErrors([err instanceof Error ? err.message : "Something went wrong. Try again."]);
       setLoading(false);
     }
   };
 
   // ── Book (offline / pay-at-trek) ─────────────────────────────────────────
 
-  const handleOfflineBooking = async () => {
+  const handleOfflineBooking = async (
+    acknowledgements: TrekAcknowledgements,
+    emergencyPhone?: string
+  ) => {
     if (!validate()) return;
     setLoading(true);
 
@@ -436,6 +425,7 @@ export default function TrekBookingWidget({
           userName: effectiveName,
           userPhone: effectivePhone,
           phone: effectivePhone,
+          emergencyPhone: emergencyPhone || null,
           pickupLocation: selectedPickup,
           isGuest: !user,
           trekId, trekName, trekSlug,
@@ -451,31 +441,15 @@ export default function TrekBookingWidget({
             medicalConditions: p.medicalConditions,
             idProofUrl: p.idProofUrl,
           })),
-          consent: {
-            accepted: agreed,
-            acceptedAt: new Date().toISOString(),
-            acceptedBy: effectiveName,
-            termsVersion: TREK_TERMS_VERSION,
-            checkboxLabel: TREK_CONSENT_CHECKBOX_LABEL,
-            clauses: TREK_TERMS_AND_CONDITIONS.map(({ num, title, badge, body }) => ({
-              num,
-              title,
-              badge,
-              body,
-            })),
-            riskWaiver: true,
-            medicalFitness: true,
-            cancellationPolicy: true,
-            safetyGuidelines: true,
-          },
+          consent: { accepted: true, termsVersion: TREK_TERMS_VERSION, ...acknowledgements },
         }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error("Booking failed");
+      if (!res.ok || !data.success) throw new Error(data.error || "Booking failed");
       router.replace(`/order-confirmation/${data.orderId}`);
     } catch (err) {
       console.error(err);
-      alert("Something went wrong. Try again.");
+      setErrors([err instanceof Error ? err.message : "Something went wrong. Try again."]);
       setLoading(false);
     }
   };
@@ -1028,57 +1002,11 @@ export default function TrekBookingWidget({
 
             {/* Pinned Sticky Footer */}
             <div className="px-5 py-3 border-t border-gray-100 flex-shrink-0 bg-white/98 backdrop-blur-md shadow-lg space-y-2.5">
-              {/* Pinned Terms & Guidelines Checkbox Card */}
-              <div className="p-3 bg-emerald-50/50 hover:bg-emerald-50/80 border border-emerald-200/80 rounded-2xl flex items-center justify-between gap-3 transition-colors shadow-2xs">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <input
-                    type="checkbox"
-                    id="trek-agree-terms-checkbox"
-                    checked={agreed}
-                    onChange={(e) => setAgreed(e.target.checked)}
-                    className="w-4 h-4 rounded border-emerald-300 text-kokan-green focus:ring-kokan-green cursor-pointer shrink-0 accent-[#2D6A4F]"
-                  />
-                  <label htmlFor="trek-agree-terms-checkbox" className="text-xs text-kokan-earth font-medium leading-tight cursor-pointer select-none">
-                    I agree to the <span className="font-bold text-kokan-green">Terms &amp; Cancellation Policy</span>
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setDisclaimerModalOpen(true);
-                  }}
-                  className="text-[11px] font-bold text-kokan-green bg-white hover:bg-emerald-100/60 border border-emerald-300/80 px-2.5 py-1 rounded-full cursor-pointer shrink-0 transition-colors shadow-2xs flex items-center gap-1"
-                >
-                  <span>Read</span>
-                  <ChevronRight size={12} />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  trackGAEvent("trek_book_click", {
-                    source: paymentMethod === "offline" ? "trek_offline_book" : "trek_online_book",
-                    item_name: trekName,
-                  });
-                  if (paymentMethod === "offline") handleOfflineBooking();
-                  else handleBooking();
-                }}
-                disabled={loading || !agreed}
-                className="w-full flex items-center justify-center gap-2 py-3.5 bg-kokan-green text-white rounded-full font-bold text-sm hover:bg-emerald-800 active:scale-98 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-kokan-green/20 cursor-pointer"
-              >
-                {loading ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Processing…</>
-                ) : paymentMethod === "offline" ? (
-                  <>Confirm Booking — Pay ₹{totalAmount.toLocaleString("en-IN")} at Trek</>
-                ) : (
-                  /* Online payment button commented out as requested:
-                  <><CreditCard className="w-4 h-4" /> Pay ₹{amountToPayOnline.toLocaleString("en-IN")}{showSplitBreakdown ? " to Confirm" : ""}</>
-                  */
-                  <>Confirm Booking — Pay ₹{totalAmount.toLocaleString("en-IN")} at Trek</>
-                )}
+              <p className="text-sm">Next: review the price, cancellation rules, safety information and full terms.</p>
+              <button type="button" disabled={loading} onClick={() => {
+                if (validate()) setDisclaimerModalOpen(true);
+              }} className="w-full rounded-full bg-kokan-green py-3.5 text-white font-bold disabled:opacity-40">
+                Review booking &amp; terms
               </button>
 
               <div className="flex items-center justify-center gap-2 text-[10px] text-kokan-earth/50">
@@ -1093,83 +1021,15 @@ export default function TrekBookingWidget({
 
       {/* ── Trek Terms & Conditions Modal ── */}
       {disclaimerModalOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-200"
-          onClick={() => setDisclaimerModalOpen(false)}
-        >
-          <div
-            className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[88vh] animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-emerald-950 via-[#184e38] to-[#123624] text-white p-4 sm:p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/15">
-                  <Shield className="w-5 h-5 text-emerald-300" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm sm:text-base text-white">Terms &amp; Disclaimer</h3>
-                  <p className="text-[11px] text-white/70">Official platform terms, cancellation policy &amp; waiver</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDisclaimerModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition-all cursor-pointer"
-                aria-label="Close dialog"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Scrollable Policy Cards (Exact Original Content) */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-3 bg-[#fbfbfa]">
-              {TREK_TERMS_AND_CONDITIONS.map((card, i) => (
-                <div
-                  key={i}
-                  className="bg-white p-3.5 sm:p-4 rounded-2xl border border-gray-200/70 shadow-2xs space-y-2 hover:border-emerald-200 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">{card.icon}</span>
-                      <h4 className="font-bold text-kokan-earth text-xs sm:text-[13px]">
-                        {card.num}. {card.title}
-                      </h4>
-                    </div>
-                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${card.badgeColor}`}>
-                      {card.badge}
-                    </span>
-                  </div>
-                  <p className="text-[11px] sm:text-xs text-kokan-earth/80 leading-relaxed pl-6">
-                    {card.body}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3.5 sm:p-4 border-t border-gray-100 bg-white flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setAgreed(true);
-                  setDisclaimerModalOpen(false);
-                }}
-                className="w-full py-3 rounded-full text-xs sm:text-sm font-bold bg-kokan-green text-white hover:bg-emerald-800 transition-all shadow-md shadow-kokan-green/20 cursor-pointer flex items-center justify-center gap-2 active:scale-98"
-              >
-                <Check className="w-4 h-4" />
-                I Understand &amp; Agree — Continue Booking
-              </button>
-              <div className="flex items-center justify-center gap-3 text-[10px] text-kokan-earth/50">
-                <span>🛡️ Verified Local Guides</span>
-                <span>•</span>
-                <span>📋 Official Platform Terms</span>
-                <span>•</span>
-                <span>🔒 100% Secure</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TrekBookingReview trekName={trekName} date={scheduledDate} pickup={selectedPickup}
+          people={persons.length} subtotal={subtotal} discount={couponDiscount} total={totalAmount}
+          dueNow={paymentMethod === "offline" ? 0 : amountToPayOnline}
+          loading={loading} errors={errors} onClose={() => setDisclaimerModalOpen(false)}
+          onConfirm={(acknowledgements, emergencyPhone) => {
+            trackGAEvent("trek_book_click", { source: paymentMethod === "offline" ? "trek_offline_book" : "trek_online_book", item_name: trekName });
+            if (paymentMethod === "offline") handleOfflineBooking(acknowledgements, emergencyPhone);
+            else handleBooking(acknowledgements, emergencyPhone);
+          }} />
       )}
     </>
   );

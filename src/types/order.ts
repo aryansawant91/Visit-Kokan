@@ -39,6 +39,7 @@ export interface TrekConsent {
   termsVersion?: string;
   checkboxLabel?: string;
   clauses?: TrekConsentClauseSnapshot[];
+  acknowledgementLabels?: string[];
   riskWaiver?: boolean;
   medicalFitness?: boolean;
   cancellationPolicy?: boolean;
@@ -74,6 +75,7 @@ export interface Order {
   batchStatus?: "live" | "closed" | string;
   pickupLocation?: string;
   userPhone?: string;
+  emergencyPhone?: string;
   persons?: TrekPerson[];
   consent?: TrekConsent;
   trekSlug?: string;

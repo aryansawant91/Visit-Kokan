@@ -1,3 +1,4 @@
+import { validTrekConsent, recordTrekConsent } from "@/lib/trekConsent";
 import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
 import { adminDb as db } from "@/lib/firebaseAdmin";
@@ -18,6 +19,7 @@ export async function POST(req: NextRequest) {
       userName,
       userPhone,
       phone,
+      emergencyPhone,
       pickupLocation,
       paymentType,
       advancePaid,
@@ -39,6 +41,11 @@ export async function POST(req: NextRequest) {
     if (!numAmount || isNaN(numAmount) || numAmount < 1) {
       return NextResponse.json({ error: "Invalid order amount" }, { status: 400 });
     }
+
+    if ((orderType === "trek" || trekId) && !validTrekConsent(consent)) {
+      return NextResponse.json({ error: "Please review the current trek terms and accept every required acknowledgement." }, { status: 400 });
+    }
+
 
     // Basic price validation: prevent ₹1 or zero amount tampering
     if (orderType === "trek") {
@@ -85,6 +92,10 @@ export async function POST(req: NextRequest) {
       userPhone: resolvedPhone,
       phone: resolvedPhone,
       contactPhone: resolvedPhone,
+      emergencyPhone:
+        typeof emergencyPhone === "string" && emergencyPhone.trim()
+          ? emergencyPhone.trim()
+          : null,
       pickupLocation: pickupLocation || null,
       paymentType: paymentType || "full",
       advancePaid: advancePaid !== undefined ? Number(advancePaid) : numAmount,
@@ -107,20 +118,7 @@ export async function POST(req: NextRequest) {
       orderData.trekName = trekName;
       orderData.trekDate = trekDate;
       orderData.persons = persons;
-      if (consent && typeof consent === "object") {
-        orderData.consent = {
-          accepted: Boolean(consent.accepted),
-          acceptedAt: consent.acceptedAt || now,
-          acceptedBy: consent.acceptedBy || userName || null,
-          termsVersion: consent.termsVersion || "2026-12",
-          checkboxLabel: consent.checkboxLabel || "I agree to the Terms & Cancellation Policy",
-          ...(Array.isArray(consent.clauses) ? { clauses: consent.clauses } : {}),
-          riskWaiver: Boolean(consent.riskWaiver ?? true),
-          medicalFitness: Boolean(consent.medicalFitness ?? true),
-          cancellationPolicy: Boolean(consent.cancellationPolicy ?? true),
-          safetyGuidelines: Boolean(consent.safetyGuidelines ?? true),
-        };
-      }
+      orderData.consent = recordTrekConsent(userName, now);
       orderData.trekSlug = trekSlug;
       // Sanitize whatsappGroupLink to avoid phishing links
       if (whatsappGroupLink && typeof whatsappGroupLink === "string" && whatsappGroupLink.startsWith("https://chat.whatsapp.com/")) {

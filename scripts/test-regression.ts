@@ -1,3 +1,4 @@
+import { TREK_TERMS_VERSION } from "../src/constants/trekConsent";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -342,9 +343,9 @@ registerTest("Trek Booking Widget Invariants", "Online payment button remains co
   if (!content.includes("Online payment button commented out as requested (logic preserved in code):")) {
     throw new Error("Online payment button comment header not found in TrekBookingWidget.tsx");
   }
-  // Check main submit button
-  if (!content.includes("Online payment button commented out as requested:")) {
-    throw new Error("Main online submit button comment header not found in TrekBookingWidget.tsx");
+  // Booking now goes through the dedicated terms review.
+  if (!content.includes("<TrekBookingReview")) {
+    throw new Error("Booking terms review step is missing");
   }
   // Verify default state
   if (!content.includes('const [paymentMethod, setPaymentMethod] = useState<"online" | "offline">("offline");')) {
@@ -373,6 +374,7 @@ let createdRegressionOrderId: string | null = null;
 registerTest("Trek Booking Widget Invariants", "Offline COD trek order creation returns valid orderId", async () => {
   const payload = {
     orderType: "trek",
+    consent: { accepted: true, termsVersion: TREK_TERMS_VERSION, cancellationPolicy: true, medicalFitness: true, riskWaiver: true, safetyGuidelines: true },
     userId: "test-user-regression",
     userEmail: "tester@visitkokan.in",
     userName: "Regression Tester",

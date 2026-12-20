@@ -28,6 +28,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import toast from "react-hot-toast";
 
+import TrekTerms from "@/components/booking/TrekTerms";
 import { SUPPORT_PHONE } from "@/constants/contact";
 
 const BookingPassModal = dynamic(
@@ -506,6 +507,13 @@ export default function OrderConfirmationPage() {
               </div>
             </div>
           )}
+
+          {isTrek && order.consent?.clauses?.length ? (
+            <div className="border-t pt-4" onFocus={() => setAutoRedirectPaused(true)} onClick={() => setAutoRedirectPaused(true)}>
+              <TrekTerms clauses={order.consent.clauses} version={order.consent.termsVersion}
+                acceptedAt={order.consent.acceptedAt} acknowledgementLabels={order.consent.acknowledgementLabels} />
+            </div>
+          ) : isTrek ? <p className="text-sm">No accepted terms copy was recorded for this older booking. Contact support for details.</p> : null}
 
           {/* Product order items */}
           {order.orderType === "product" && order.items && (

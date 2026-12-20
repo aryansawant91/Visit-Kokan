@@ -187,187 +187,143 @@ const SECTIONS = [
 ];
 
 export default function PrivacyPage() {
+  const contents = (
+    <ol className="space-y-1">
+      {[...SECTIONS, { id: "contact-privacy", number: "08", title: "Contact & Grievance" }].map(section => (
+        <li key={section.id}>
+          <a href={`#${section.id}`}
+            className="group flex items-start gap-3 rounded-xl px-3 py-3 text-sm leading-5 text-[#486052] transition-colors hover:bg-[#edf3ee] hover:text-[#153e2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green">
+            <span className="pt-0.5 font-mono text-xs text-[#66806e]" aria-hidden="true">{section.number}</span>
+            <span>{section.title}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
-    <div className="min-h-screen bg-[#faf7f2] flex flex-col">
-      {/* Hero Header */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-[#0d2a19] via-[#113822] to-[#1a4d2e] text-white">
-        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#b8dc26]/10 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-emerald-400/10 blur-3xl pointer-events-none" />
+    <div id="privacy-top" className="min-h-screen bg-white font-sans text-slate-900 selection:bg-emerald-100">
+      <a href="#privacy-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:p-4 focus:text-kokan-green">
+        Skip to privacy policy
+      </a>
 
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 relative">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white/80 hover:text-[#b8dc26] transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Visit Kokan</span>
+      <header className="relative overflow-hidden bg-[#f4f7f6] text-slate-900">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-40 h-[520px] w-[520px] rounded-full bg-emerald-100/40 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-[360px] w-[360px] rounded-full bg-emerald-100/40 blur-3xl" />
+        <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-6 sm:px-8 sm:pb-20 lg:pt-8">
+          <nav aria-label="Policy navigation" className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+            <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back to Visit Kokan
             </Link>
-
-            <Link
-              href="/terms"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-colors"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#b8dc26]" />
-              <span>Read Terms of Service →</span>
+            <Link href="/terms" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+              <FileText aria-hidden="true" className="h-4 w-4" /> Terms of Service
             </Link>
-          </div>
+          </nav>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#b8dc26]/15 border border-[#b8dc26]/30 text-[#b8dc26] text-[11px] font-bold uppercase tracking-wider mb-3">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Trust &amp; Data Protection</span>
+          <div className="grid gap-8 pt-10 sm:pt-14 lg:grid-cols-[1fr_240px] lg:items-end">
+            <div>
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                <ShieldCheck aria-hidden="true" className="h-4 w-4" /> Trust &amp; Data Protection
+              </p>
+              <h1 className="text-5xl font-semibold leading-[1.05] tracking-[-0.055em] sm:text-7xl lg:text-[80px]">Privacy Policy</h1>
+              <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
+                How Visit Kokan collects, safeguards, and uses your data across Sahyadri treks,
+                coastal homestays, local Konkan products, and Konkan Mitra AI.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-600">
+              <p className="text-xs font-medium text-slate-500">Last updated</p>
+              <p className="mt-1 text-base font-semibold text-slate-900"><time dateTime="2026-11">November 2026</time></p>
+              <p className="mt-2">Applicable across India</p>
+            </div>
           </div>
-
-          <h1 className="font-playfair text-3xl sm:text-5xl font-bold tracking-tight text-white mb-3">
-            Privacy Policy
-          </h1>
-          <p className="text-white/75 text-sm sm:text-base max-w-2xl leading-relaxed">
-            How Visit Kokan collects, safeguards, and uses your data across Sahyadri treks,
-            coastal homestays, local Konkan products, and Konkan Mitra AI.
-          </p>
-          <p className="text-white/50 text-xs mt-4 font-medium">
-            Last updated: November 2026 · Applicable across India
-          </p>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
-        {/* Quick Highlights */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <main id="privacy-content" tabIndex={-1} className="mx-auto max-w-6xl px-5 pb-16 sm:px-8 sm:pb-24">
+        <section aria-label="Privacy at a glance" className="relative mt-8 grid gap-3 md:grid-cols-3">
           {HIGHLIGHTS.map(({ icon: Icon, title, desc }) => (
-            <div
-              key={title}
-              className="bg-white rounded-2xl p-5 border border-kokan-sand/30 shadow-xs flex items-start gap-3.5"
-            >
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center flex-shrink-0 text-kokan-green">
-                <Icon className="w-5 h-5" />
+            <div key={title} className="rounded-2xl bg-slate-50 p-5 sm:p-6">
+              <div className="mb-4 flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-slate-200 text-kokan-green"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
               </div>
-              <div>
-                <h2 className="font-bold text-kokan-earth text-sm">{title}</h2>
-                <p className="text-kokan-earth/65 text-xs leading-relaxed mt-1">{desc}</p>
-              </div>
+              <p className="text-sm leading-6 text-slate-500">{desc}</p>
             </div>
           ))}
         </section>
 
-        {/* Two-column layout: Sticky TOC + Policy Sections */}
-        <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 items-start">
-          {/* Table of Contents */}
-          <aside className="bg-white rounded-2xl p-4 border border-kokan-sand/30 shadow-xs lg:sticky lg:top-20">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-kokan-earth/50 mb-3 px-2">
-              On This Page
-            </p>
-            <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
-              {SECTIONS.map((s) => (
-                <a
-                  key={s.id}
-                  href={`#${s.id}`}
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium text-kokan-earth/75 hover:text-kokan-green hover:bg-emerald-50/70 transition-colors whitespace-nowrap"
-                >
-                  <span className="font-mono text-[10px] font-bold text-kokan-green/70">
-                    {s.number}
-                  </span>
-                  <span className="truncate">{s.title}</span>
+        <div className="mt-10 grid items-start gap-8 lg:mt-20 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
+          <aside className="lg:sticky lg:top-24">
+            <div className="hidden lg:block">
+              <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#647567]">On this page</p>
+              <nav aria-label="Privacy policy sections">{contents}</nav>
+              <div className="mt-6 border-t border-[#dce4d9] px-3 pt-6">
+                <p className="text-sm font-semibold">Have a privacy question?</p>
+                <a href="#contact-privacy" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm text-kokan-green underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green">
+                  <Mail aria-hidden="true" className="h-4 w-4" /> Contact our team
                 </a>
-              ))}
-              <a
-                href="#contact-privacy"
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-medium text-kokan-earth/75 hover:text-kokan-green hover:bg-emerald-50/70 transition-colors whitespace-nowrap"
-              >
-                <span className="font-mono text-[10px] font-bold text-kokan-green/70">08</span>
-                <span>Contact &amp; Grievance</span>
-              </a>
-            </nav>
+              </div>
+            </div>
+            <details className="rounded-2xl border border-[#dce4d9] bg-white lg:hidden">
+              <summary className="cursor-pointer rounded-2xl px-5 py-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green">On this page <span className="ml-2 font-normal text-[#647567]">8 sections</span></summary>
+              <nav aria-label="Privacy policy sections" className="border-t border-[#e5eae2] p-2">{contents}</nav>
+            </details>
           </aside>
 
-          {/* Policy Body */}
-          <div className="space-y-5">
-            {SECTIONS.map((section) => {
-              const Icon = section.icon;
-              return (
-                <section
-                  key={section.id}
-                  id={section.id}
-                  className="scroll-mt-24 bg-white rounded-3xl p-6 sm:p-8 border border-kokan-sand/30 shadow-xs space-y-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[#113822] text-[#b8dc26] flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-4 h-4" />
+          <div className="min-w-0">
+            <div className="min-w-0">
+              {SECTIONS.map(section => {
+                const Icon = section.icon;
+                return (
+                  <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`}
+                    className="scroll-mt-24 border-b border-slate-200 pb-10 pt-10 first:pt-0 last:border-b-0 sm:pb-12 sm:pt-12">
+                    <div className="mb-5 flex items-start gap-4">
+                      <div aria-hidden="true" className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="mb-1 font-mono text-xs tracking-wider text-[#647567]">SECTION {section.number}</p>
+                        <h2 id={`${section.id}-title`} className="text-xl font-semibold leading-snug tracking-tight text-slate-950 sm:text-2xl">{section.title}</h2>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-kokan-green block">
-                        Section {section.number}
-                      </span>
-                      <h2 className="font-playfair text-xl font-bold text-kokan-earth">
-                        {section.title}
-                      </h2>
-                    </div>
-                  </div>
+                    <p className="max-w-prose text-base leading-7 text-slate-600">{section.intro}</p>
+                    {section.bullets && (
+                      <dl className="mt-7 space-y-6">
+                        {section.bullets.map(bullet => (
+                          <div key={bullet.label} className="pl-0">
+                            <dt className="mb-1.5 text-base font-semibold leading-6 text-slate-800">{bullet.label}</dt>
+                            <dd className="max-w-prose text-base leading-7 text-slate-600">{bullet.text}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
 
-                  <p className="text-sm text-kokan-earth/75 leading-relaxed">{section.intro}</p>
-
-                  {section.bullets && (
-                    <ul className="space-y-3 pt-1">
-                      {section.bullets.map((b) => (
-                        <li
-                          key={b.label}
-                          className="rounded-2xl bg-[#faf7f2] border border-kokan-sand/25 px-4 py-3 text-sm text-kokan-earth/75 leading-relaxed"
-                        >
-                          <span className="font-semibold text-kokan-earth">{b.label}: </span>
-                          {b.text}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              );
-            })}
-
-            {/* Contact / Grievance Card */}
-            <section
-              id="contact-privacy"
-              className="scroll-mt-24 rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-[#113822] to-[#1a4d2e] text-white shadow-sm space-y-4"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#b8dc26]/20 border border-[#b8dc26]/30 text-[#b8dc26] flex items-center justify-center">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#b8dc26] block">
-                    Section 08 · Grievance &amp; Privacy Support
-                  </span>
-                  <h2 className="font-playfair text-xl font-bold text-white">
-                    Questions or Data Requests?
-                  </h2>
-                </div>
-              </div>
-
-              <p className="text-sm text-white/80 leading-relaxed">
+            <section id="contact-privacy" aria-labelledby="privacy-contact-title" className="mt-8 scroll-mt-24 rounded-3xl bg-slate-950 p-6 sm:p-9">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-emerald-300">Section 08 / Privacy support</p>
+              <h2 id="privacy-contact-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Questions or Data Requests?</h2>
+              <p className="mt-4 max-w-prose text-base leading-7 text-slate-300">
                 For privacy questions, data access, or account deletion requests, reach out to our
                 team in Ratnagiri, Maharashtra:
               </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <a
-                  href="mailto:konkanvisit@gmail.com"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#b8dc26] hover:bg-[#c8eb34] text-[#113822] text-xs font-black transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>konkanvisit@gmail.com</span>
+              <div className="mt-6 flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                <a href="mailto:konkanvisit@gmail.com" className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-xl bg-emerald-300 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green focus-visible:ring-offset-2">
+                  <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="break-all">konkanvisit@gmail.com</span>
                 </a>
-                <Link
-                  href="/contact"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition-colors"
-                >
-                  <span>Visit Contact Page →</span>
-                </Link>
+                <Link href="/contact" className="inline-flex min-h-12 items-center rounded-xl px-3 py-3 text-sm font-semibold text-white underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green">Visit Contact Page</Link>
               </div>
             </section>
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-500">
+              <Link href="/terms" className="inline-flex min-h-11 items-center gap-2 rounded-md underline underline-offset-4 hover:text-kokan-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green"><FileText aria-hidden="true" className="h-4 w-4" /> Terms of Service</Link>
+              <a href="#privacy-top" className="inline-flex min-h-11 items-center rounded-md underline underline-offset-4 hover:text-kokan-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kokan-green">Back to top</a>
+            </div>
           </div>
         </div>
       </main>
-
       <Footer />
     </div>
   );

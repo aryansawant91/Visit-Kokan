@@ -1,3 +1,4 @@
+import { TREK_TERMS_VERSION } from "../src/constants/trekConsent";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -350,6 +351,7 @@ async function runFunctionalTests() {
     const resOfflineOrder = await checkoutCreateOfflineOrder(
       makeReq("http://localhost/api/checkout/create-offline-order", "POST", {
         orderType: "trek",
+        consent: { accepted: true, termsVersion: TREK_TERMS_VERSION, cancellationPolicy: true, medicalFitness: true, riskWaiver: true, safetyGuidelines: true },
         userId: testUid,
         userEmail: "test@visitkokan.in",
         userName: "Test Trekker",

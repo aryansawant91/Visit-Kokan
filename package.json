@@ -13,6 +13,7 @@
     "seed:blogs": "ts-node --project tsconfig.node.json scripts/seedBlogs.ts",
     "seed:listings": "ts-node --project tsconfig.node.json scripts/seedListings.ts",
     "seed:products": "ts-node --project tsconfig.node.json scripts/newproductseed.ts",
+    "test:booking-consent": "node scripts/test-booking-consent.cjs",
     "test:integration": "ts-node -r tsconfig-paths/register --project tsconfig.node.json scripts/test-integration.ts",
     "test:functional": "ts-node -r tsconfig-paths/register --project tsconfig.node.json scripts/test-functional.ts",
     "test:regression": "ts-node -r tsconfig-paths/register --project tsconfig.node.json scripts/test-regression.ts",
