@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import {searchTerm} from "@/lib/searchInsights";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -108,11 +109,14 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [selectedType, setSelectedType] = useState<string>("all");
 
+  const run=useRef(0);
+  const [partial,setPartial]=useState(false);
   useEffect(() => {
-    if (initialQ) {
-      setQuery(initialQ);
-      doSearch(initialQ);
-    }
+    setQuery(initialQ);
+    setSelectedType("all");
+    if(initialQ) doSearch(initialQ);
+    else {setResults([]);setLoading(false);setPartial(false)}
+    return ()=>{run.current++};
   }, [initialQ]);
 
   const doSearch = async (q: string) => {
@@ -120,14 +124,23 @@ export default function SearchPage() {
       setResults([]);
       return;
     }
+    const id=++run.current;
     setLoading(true);
+    setPartial(false);
     try {
-      const [destinations, products, blogs, treks] = await Promise.all([
-        fetch("/api/destinations").then((r) => r.json()).catch(() => []),
-        fetch("/api/products").then((r) => r.json()).catch(() => []),
-        fetch("/api/blogs").then((r) => r.json()).catch(() => []),
-        fetch("/api/treks").then((r) => r.json()).catch(() => []),
-      ]);
+      let failed=false;
+      const [destinations,products,blogs,treks]=await Promise.all(["destinations","products","blogs","treks"].map(async collection=>{
+        try{
+          const response=await fetch("/api/"+collection);
+          if(!response.ok)throw Error();
+          const data=await response.json();
+          if(Array.isArray(data))return data;
+        }catch{}
+        failed=true;
+        return [];
+      }));
+      if(id!==run.current)return;
+      setPartial(failed);
 
       const lower = q.toLowerCase();
 
@@ -204,10 +217,15 @@ export default function SearchPage() {
       ];
 
       setResults(all);
+      const term=searchTerm(q);
+      if(term && !failed && navigator.doNotTrack!=="1"){
+        void fetch("/api/analytics/search",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({term,empty:all.length===0}),keepalive:true}).catch(()=>{});
+      }
     } catch (err) {
       console.error("Search error:", err);
     } finally {
-      setLoading(false);
+      if(id===run.current)setLoading(false);
     }
   };
 
@@ -215,13 +233,13 @@ export default function SearchPage() {
     e.preventDefault();
     if (!query.trim()) return;
     router.replace(`/search?q=${encodeURIComponent(query.trim())}`);
-    doSearch(query.trim());
+    if(query.trim()===initialQ)doSearch(initialQ);
   };
 
   const handleQuickSearch = (keyword: string) => {
     setQuery(keyword);
     router.replace(`/search?q=${encodeURIComponent(keyword)}`);
-    doSearch(keyword);
+    if(keyword===initialQ)doSearch(keyword);
   };
 
   const handleClear = () => {
@@ -373,14 +391,14 @@ export default function SearchPage() {
           </div>
         )}
 
-        {/* No Results Found */}
-        {!loading && query && results.length === 0 && (
+        {partial && !loading && <p className="text-center py-3 text-sm text-kokan-earth" role="status">Some results couldn’t load. <button className="underline" onClick={()=>doSearch(initialQ)}>Try again</button></p>}
+        {!partial && !loading && initialQ && results.length === 0 && (
           <div className="text-center py-16 sm:py-20 bg-white rounded-3xl border border-[#e4ede3] p-8 shadow-xs">
             <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto text-3xl mb-4">
               🔍
             </div>
             <h2 className="text-lg font-bold text-gray-900 mb-1">
-              No results found for &quot;{query}&quot;
+              No results found for &quot;{initialQ}&quot;
             </h2>
             <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto mb-6">
               Check your spelling or try exploring these popular Konkan destinations:
@@ -408,7 +426,7 @@ export default function SearchPage() {
               <div>
                 <p className="text-xs text-gray-500 font-medium">
                   Showing results for{" "}
-                  <span className="font-bold text-gray-900">&quot;{query}&quot;</span>
+                  <span className="font-bold text-gray-900">&quot;{initialQ}&quot;</span>
                 </p>
                 <p className="text-xs text-[#2D6A4F] font-semibold mt-0.5">
                   {filteredResults.length} matches found

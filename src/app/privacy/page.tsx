@@ -50,6 +50,10 @@ const SECTIONS = [
       "We collect only the information necessary to deliver safe trek expeditions, authentic Konkan stays, local product deliveries, and personalized trip planning:",
     bullets: [
       {
+        label: "My trips and offline copies",
+        text: "Signed-in trips, packing lists and memories are stored with your account. Guest trips, offline snapshots and device preferences stay in this browser. Anyone using this device can read offline copies, even after sign-out. Remove them from Offline guides. Optional Mitra personalisation shares selected place names and preferences with our AI provider.",
+      },
+      {
         label: "Account & Profile Details",
         text: "Name, email address, phone number, and authentication identifiers when you sign in using Google, Email, or Mobile OTP.",
       },
@@ -64,6 +68,14 @@ const SECTIONS = [
       {
         label: "Konkan Mitra AI & Usage Insights",
         text: "Questions you ask our Konkan Mitra AI assistant and aggregated page/feature interactions (via Google Analytics 4) to improve route guides and service quality.",
+      },
+      {
+        label: "Saved places and location",
+        text: "Guest favourites stay in your browser. Signed-in favourites are stored with your account. Near me uses your location on your device to sort mapped destinations when you allow it.",
+      },
+      {
+        label: "Site search",
+        text: "We count short search phrases and searches with no results by day to improve our guides. These counts do not include your account ID or GPS coordinates. Please avoid typing personal information into search.",
       },
     ],
   },

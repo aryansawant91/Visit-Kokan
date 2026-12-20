@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import PlaceActions from "@/components/map/PlaceActions";
+import GuideTools from "@/components/travel/GuideTools";
 import {
   Sparkles,
   MapPin,
@@ -655,13 +657,6 @@ export default function DestinationTabs({
                 <h3 className="text-xs font-bold tracking-wider uppercase text-[#2D6A4F] flex items-center gap-1.5">
                   <Car size={13} className="text-[#2D6A4F]" /> Mumbai &amp; Pune Distance
                 </h3>
-                <Link
-                  href="/map"
-                  className="text-[11px] font-bold text-[#2D6A4F] hover:underline flex items-center gap-0.5"
-                >
-                  <span>Route Map</span>
-                  <ChevronRight size={12} />
-                </Link>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -707,26 +702,9 @@ export default function DestinationTabs({
         })()}
 
         {/* Google Maps Location Card */}
-        <a
-          href={mapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-3 p-3 bg-white rounded-xl border border-[#d6e2d4] shadow-xs active:scale-[0.98] transition-transform group"
-        >
-          <div className="w-9 h-9 rounded-lg bg-[#dce7da] flex items-center justify-center shrink-0">
-            <MapPin size={16} className="text-[#2D6A4F]" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-[#102416] truncate">{dest.name}</p>
-            <p className="text-[11px] text-[#526b58]">{dest.region}, Maharashtra</p>
-            <p className="text-[11px] font-bold text-[#2D6A4F] mt-0.5 group-hover:underline flex items-center gap-1">
-              Open in Google Maps <ChevronRight size={11} />
-            </p>
-          </div>
-          <div className="w-6 h-6 rounded-full bg-[#edf3eb] flex items-center justify-center shrink-0 group-hover:bg-[#dce7da] transition-colors">
-            <ChevronRight size={13} className="text-[#2D6A4F]" />
-          </div>
-        </a>
+        <PlaceActions slug={dest.slug} google={mapsUrl}/>
+        <GuideTools slug={dest.slug} title={dest.name} region={dest.region}
+          body={[dest.description,...(dest.warnings||[])].filter(Boolean).join("\n")}/>
       </section>
 
       {/* ── 5. SECTION: TRAVELER ADVISORY (Compact, High-Impact Safety Alert) ── */}
@@ -887,7 +865,7 @@ export default function DestinationTabs({
             </div>
           }
         >
-          <WeatherWidget region={dest.region} bestSeason={season.short} />
+          <WeatherWidget key={dest.slug} region={dest.region} bestSeason={season.short} slug={dest.slug} />
         </ScrollDeferredSection>
 
         {/* Nearby Stays & Experiences (Loaded on Scroll) */}

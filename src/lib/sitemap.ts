@@ -8,15 +8,14 @@ export interface SitemapUrl {
   priority: string;
 }
 
-function toIsoDate(val?: string): string {
-  if (!val) return new Date().toISOString();
-  const d = new Date(val);
-  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+function toIsoDate(val?: string | {toDate(): Date}): string | undefined {
+  if (!val) return undefined;
+  const d = typeof val === "string" ? new Date(val) : val.toDate();
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
 export async function buildDynamicSitemapUrls(): Promise<SitemapUrl[]> {
   const baseUrl = SITE_URL.replace(/\/$/, "");
-  const nowIso = new Date().toISOString();
 
   const staticPaths: { path: string; changefreq: string; priority: string }[] = [
     { path: "/", changefreq: "daily", priority: "1.0" },
@@ -36,18 +35,17 @@ export async function buildDynamicSitemapUrls(): Promise<SitemapUrl[]> {
 
   const urls: SitemapUrl[] = staticPaths.map((s) => ({
     loc: `${baseUrl}${s.path}`,
-    lastmod: nowIso,
     changefreq: s.changefreq,
     priority: s.priority,
   }));
 
   try {
     const [destSnap, trekSnap, listingSnap, productSnap, blogSnap] = await Promise.all([
-      adminDb.collection("destinations").get().catch(() => ({ docs: [] })),
-      adminDb.collection("treks").get().catch(() => ({ docs: [] })),
+      adminDb.collection("destinations").where("approved", "==", true).get().catch(() => ({ docs: [] })),
+      adminDb.collection("treks").where("approved", "==", true).get().catch(() => ({ docs: [] })),
       adminDb.collection("listings").where("approved", "==", true).get().catch(() => ({ docs: [] })),
       adminDb.collection("products").where("approved", "==", true).get().catch(() => ({ docs: [] })),
-      adminDb.collection("blogs").where("published", "==", true).get().catch(() => ({ docs: [] })),
+      adminDb.collection("blogs").where("approved", "==", true).get().catch(() => ({ docs: [] })),
     ]);
 
     destSnap.docs.forEach((doc) => {

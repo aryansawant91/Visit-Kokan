@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import PlaceActions from "@/components/map/PlaceActions";
 import {
   MapPin, Sun, Sparkles, Mountain, Calendar, ShieldCheck, MessageCircle
 } from "lucide-react";
@@ -236,6 +237,7 @@ export async function generateMetadata({ params }: { params: any }): Promise<Met
   if (!dest) return { title: "Destination Not Found" };
   return {
     title: dest.name,
+    alternates: { canonical: "/destinations/" + encodeURIComponent(dest.slug || slug) },
     description: dest.description || dest.shortDescription || `Discover ${dest.name} in ${dest.region}, Maharashtra.`,
     openGraph: {
       images: dest.images?.[0] ? [dest.images[0]] : dest.coverImage ? [dest.coverImage] : [],
@@ -445,15 +447,7 @@ export default async function DestinationPage({
                   <span>Plan My Trip to {dest.name}</span>
                 </Link>
 
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-3 px-4 bg-white hover:bg-[#edf3eb] text-[#142607] font-bold text-xs rounded-xl border border-[#cadbc7] transition-all flex items-center justify-center gap-2 shadow-2xs active:scale-[0.98]"
-                >
-                  <MapPin size={14} className="text-[#2D6A4F]" />
-                  <span>Open Location in Google Maps</span>
-                </a>
+                <PlaceActions slug={dest.slug} google={mapsUrl}/>
               </div>
 
               {/* Highlights List if available */}
@@ -504,15 +498,13 @@ export default async function DestinationPage({
         {/* ── 4. Sticky Bottom Action Bar (Mobile Only: lg:hidden) ── */}
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#d6e2d4] py-2.5 px-4 shadow-lg lg:hidden">
           <div className="max-w-md sm:max-w-lg mx-auto flex items-center gap-3">
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href={"/map?places="+encodeURIComponent(dest.slug)} prefetch={false}
               className="flex-1 py-2.5 px-3 bg-white hover:bg-[#f7faf6] active:scale-[0.98] border border-[#cfddce] text-[#142607] font-bold text-xs sm:text-sm rounded-xl shadow-2xs transition-all flex items-center justify-center gap-1.5"
             >
               <MapPin size={14} className="text-[#2D6A4F]" />
               <span>View Map</span>
-            </a>
+            </Link>
 
             <Link
               href={`/trip-planner?destination=${encodeURIComponent(dest.name)}`}

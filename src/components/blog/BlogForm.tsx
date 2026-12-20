@@ -1,5 +1,6 @@
 "use client";
 
+import { districts } from "@/lib/localEvents";
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
@@ -20,6 +21,7 @@ export default function BlogForm() {
     coverImage: "",
     category: "travel-tips",
     tags: "",
+    eventDate: "", eventDistrict: "",
   });
 
   const set = (key: string, value: string) =>
@@ -32,9 +34,13 @@ export default function BlogForm() {
       return;
     }
 
+    if (form.category === "festivals" && Boolean(form.eventDate) !== Boolean(form.eventDistrict)) {
+      alert("Choose both a date and district, or leave both blank.");
+      return;
+    }
     setSubmitting(true);
     try {
-      await fetch("/api/blogs", {
+      const response = await fetch("/api/blogs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -45,6 +51,7 @@ export default function BlogForm() {
           authorRole: profile.role,
         }),
       });
+      if (!response.ok) throw new Error("Submission failed");
       setSuccess(true);
     } catch (err) {
       console.error(err);
@@ -68,7 +75,7 @@ export default function BlogForm() {
         </p>
         <div className="flex gap-3 justify-center">
           <button
-            onClick={() => { setSuccess(false); setForm({ title: "", excerpt: "", content: "", coverImage: "", category: "travel-tips", tags: "" }); }}
+            onClick={() => { setSuccess(false); setForm({ title: "", excerpt: "", content: "", coverImage: "", category: "travel-tips", tags: "", eventDate: "", eventDistrict: "" }); }}
             className="px-5 py-2.5 border border-kokan-sand rounded-xl text-sm text-kokan-earth hover:bg-kokan-sand/10"
           >
             Write Another
@@ -162,7 +169,23 @@ export default function BlogForm() {
             </div>
           </div>
 
-          {/* Content */}
+          {form.category === "festivals" && <fieldset className="text-sm">
+            <legend className="text-xs font-semibold mb-2">List a local event (optional)</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>District
+                <select value={form.eventDistrict} onChange={e => set("eventDistrict", e.target.value)}
+                  className="block w-full border rounded-xl px-3 py-2">
+                  <option value="">Choose district</option>
+                  {Object.keys(districts).map(key => <option key={key} value={key}>{key[0].toUpperCase()+key.slice(1)}</option>)}
+                </select>
+              </label>
+              <label>Event date
+                <input type="date" value={form.eventDate} onChange={e => set("eventDate", e.target.value)}
+                  className="block w-full min-w-0 border rounded-xl px-3 py-2" />
+              </label>
+            </div>
+            <p className="text-xs mt-2">Include the venue and organiser in your story. Approved events appear until the event date.</p>
+          </fieldset>}
           <div>
             <label className="block text-xs font-medium text-kokan-earth/60 mb-1.5">Content <span className="text-red-400">*</span></label>
             <textarea

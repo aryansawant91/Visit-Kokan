@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import {useTripTools} from "./TripTools";
+import {useSaved} from "@/components/SavedPlaces";
+import {readPrefs} from "@/lib/travelPrefs";
 import { useSearchParams } from "next/navigation";
+import { auth } from "@/lib/firebase";
+import Link from "next/link";
 import {
   Sparkles,
   MapPin,
@@ -94,6 +99,7 @@ const VIBES = [
 
 export default function AIPlanTripView() {
   const searchParams = useSearchParams();
+  const {items}=useSaved();
 
   // Form State
   const [origin, setOrigin] = useState("Mumbai");
@@ -111,6 +117,7 @@ export default function AIPlanTripView() {
   const [activeDay, setActiveDay] = useState(0);
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loginRequired,setLoginRequired] = useState(false);
 
   const itineraryRef = useRef<HTMLDivElement>(null);
 
@@ -136,7 +143,7 @@ export default function AIPlanTripView() {
   }, [isLoading]);
 
   const LOADING_MESSAGES = [
-    "Consulting verified Konkan Railway timetables & station gateways...",
+    "Checking travel options for your route...",
     "Matching realistic trekking pacing & fort exploration hours...",
     "Finding authentic local Khanavals, Malvani thalis & homestays...",
     "Generating Google Maps routes and day-by-day itinerary...",
@@ -146,17 +153,20 @@ export default function AIPlanTripView() {
   const generateItinerary = async (promptText: string) => {
     setIsLoading(true);
     setErrorMsg(null);
+    setLoginRequired(false);
 
     const userMessage = { role: "user" as const, content: promptText };
     const messagesPayload = [...chatMessages, userMessage];
 
     try {
+      const prefs=readPrefs(auth.currentUser?.uid);
       const res = await fetch("/api/ai/trip-planner", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(auth.currentUser ? {Authorization:"Bearer "+await auth.currentUser.getIdToken()} : {}) },
         body: JSON.stringify({
-          messages: messagesPayload,
-          pageContext: "Trip Planner full page. User expects structured itinerary JSON with verified train, road, or ferry routes and realistic human pacing.",
+          messages: messagesPayload.slice(-6), planner:true, pathname:"/trip-planner",
+          language:prefs.language, interest:prefs.personalise?prefs.interest:"",
+          favourites:prefs.personalise?items.filter(f=>f.kind!=="products").slice(0,6).map(f=>f.name):[],
         }),
       });
 
@@ -181,15 +191,8 @@ export default function AIPlanTripView() {
           itineraryRef.current?.scrollIntoView({ behavior: "smooth" });
         }, 150);
       } else if (data.message) {
-        // Fallback if returned as raw text
-        setErrorMsg("Received itinerary overview. Let's build the full details!");
-      } else if (data.error) {
-        const err = String(data.error);
-        if (err.includes("rate_limit") || err.includes("413") || err.includes("TPM") || err.includes("tokens") || err.includes("json_validate_failed")) {
-          setErrorMsg("Kokan Mitra was generating a very detailed plan. Please tap 'Generate' again to finalize!");
-        } else {
-          setErrorMsg(err);
-        }
+        setLoginRequired(!!data.login);
+        setErrorMsg(data.message);
       }
     } catch (err: any) {
       setErrorMsg("Network error. Please try generating again.");
@@ -239,45 +242,7 @@ export default function AIPlanTripView() {
     generateItinerary(preset.prompt);
   };
 
-  // WhatsApp formatted share text
-  const getFormattedItineraryText = () => {
-    if (!itinerary) return "";
-    let text = `🌊 *${itinerary.title}*\n${itinerary.subtitle ? `📍 _${itinerary.subtitle}_\n` : ""}`;
-    if (itinerary.totalBudget) text += `💰 *Est. Budget:* ${itinerary.totalBudget}\n`;
-
-    if (itinerary.transportSummary) {
-      const t = itinerary.transportSummary;
-      text += `\n${t.type === "train" ? "🚂" : t.type === "ferry" ? "⛴️" : "🚗"} *Transport:* ${t.name || t.type} ${t.number ? `(#${t.number})` : ""}\n`;
-      text += `   ${t.from} (${t.departs || "--"}) ➔ ${t.to} (${t.arrives || "--"})\n`;
-      if (t.cost) text += `   Fare: ${t.cost}\n`;
-    }
-
-    text += `\n━━━━━━━━━━━━━━━━━━━━\n`;
-
-    itinerary.days.forEach((d) => {
-      text += `\n📅 *Day ${d.day} — ${d.title}*\n`;
-      d.stops.forEach((s) => {
-        text += `• ${s.time ? `*${s.time}* ` : ""}${s.place}${s.cost ? ` (💰 ${s.cost})` : ""}\n`;
-        if (s.description) text += `  ${s.description}\n`;
-      });
-    });
-
-    if (itinerary.tips && itinerary.tips.length > 0) {
-      text += `\n💡 *Local Konkan Tips:*\n`;
-      itinerary.tips.forEach((tip) => {
-        text += `• ${tip}\n`;
-      });
-    }
-
-    text += `\n🌴 Planned via Visit Kokan · https://visitkokan.in`;
-    return text;
-  };
-
-  const handleWhatsAppShare = () => {
-    const text = getFormattedItineraryText();
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank");
-  };
+  const {panel,text:getFormattedItineraryText,share:handleWhatsAppShare}=useTripTools(itinerary,activeDay);
 
   const handleCopyPlan = () => {
     const text = getFormattedItineraryText();
@@ -466,6 +431,7 @@ export default function AIPlanTripView() {
               <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
                 <ShieldAlert size={14} />
                 <span>{errorMsg}</span>
+                {loginRequired && <Link className="underline" href="/login?redirect=/trip-planner">Sign in</Link>}
               </div>
             )}
 
@@ -510,7 +476,7 @@ export default function AIPlanTripView() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200 bg-white/10 px-2.5 py-0.5 rounded-full">
-                      Verified AI Itinerary
+                      Suggested itinerary
                     </span>
                     <h2 className="text-xl sm:text-2xl font-bold font-display mt-1 text-white">
                       {itinerary.title}
@@ -593,7 +559,7 @@ export default function AIPlanTripView() {
 
               {/* Content Area */}
               <div className="p-4 sm:p-6 space-y-4">
-
+                {panel}
                 {/* Transport Card — Shown on Day 1 */}
                 {activeDay === 0 && itinerary.transportSummary && (
                   <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4">

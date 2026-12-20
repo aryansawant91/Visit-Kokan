@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import PlaceActions from "@/components/map/PlaceActions";
+import GuideTools from "@/components/travel/GuideTools";
 import {
   MapPin, Sun, Navigation, Sparkles,
   ChevronRight, Compass, TreePine, Waves,
@@ -155,6 +157,12 @@ export default function TrekDetailClientView({
     `Hello Visit Kokan! I have questions regarding the "${trek.name}" trek expedition (₹1,499).`
   )}`;
 
+  const [villageIndex, setVillageIndex] = useState(0);
+  const village = trek.baseVillages?.[villageIndex];
+  const point = village ? village.coordinates : trek.coordinates;
+  const directions = point
+    ? "https://www.google.com/maps/dir/?api=1&destination=" + point.lat + "," + point.lng
+    : village ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(village.name + " " + trek.name + " Maharashtra") : mapsUrl;
   const [reviewsForceRender, setReviewsForceRender] = useState(false);
   const [writeReviewTrigger, setWriteReviewTrigger] = useState(0);
 
@@ -311,7 +319,7 @@ export default function TrekDetailClientView({
             </div>
 
             {/* ── DURG APP STYLE GUIDE (Multiple Base Villages, History, How to Reach, Attractions) ── */}
-            <DurgTrekGuide trek={trek} />
+            <DurgTrekGuide trek={trek} selectedVillageIndex={villageIndex} setSelectedVillageIndex={setVillageIndex} navUrl={directions} />
 
             {/* Mumbai & Pune Weekend Reach Card (GEO + AI Structured Logistics) */}
             {(() => {
@@ -323,7 +331,7 @@ export default function TrekDetailClientView({
                       <Navigation size={14} className="text-[#2D6A4F]" /> Mumbai &amp; Pune Weekend Reach
                     </h3>
                     <Link
-                      href="/map"
+                      href={"/map?places="+encodeURIComponent(trek.slug + (villageIndex ? '~' + villageIndex : ''))} prefetch={false}
                       className="text-[11px] font-bold text-[#2D6A4F] hover:underline flex items-center gap-0.5"
                     >
                       <span>Open Route Map</span>
@@ -414,26 +422,14 @@ export default function TrekDetailClientView({
             )}
 
             {/* Google Maps Location Card */}
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-3.5 p-4 bg-white rounded-3xl border border-[#cadbc7] shadow-sm active:scale-[0.99] transition-transform group"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-[#dce7da] flex items-center justify-center shrink-0">
-                <MapPin size={22} className="text-[#2D6A4F]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-[#102416] truncate">{trek.startPoint || trek.name}</p>
-                <p className="text-xs text-[#526b58]">{trek.region}, Maharashtra</p>
-                <p className="text-xs font-bold text-[#2D6A4F] mt-1 group-hover:underline flex items-center gap-1">
-                  Open Trail Location in Google Maps <ChevronRight size={13} />
-                </p>
-              </div>
-              <div className="w-8 h-8 rounded-full bg-[#edf3eb] flex items-center justify-center shrink-0 group-hover:bg-[#dce7da] transition-colors">
-                <ChevronRight size={16} className="text-[#2D6A4F]" />
-              </div>
-            </a>
+            <div className="bg-white p-4 rounded-2xl border border-[#cadbc7] space-y-3">
+              <p className="text-sm font-semibold text-kokan-earth flex items-center gap-2"><MapPin size={16}/>{village?.name || trek.baseVillage || trek.name}</p>
+              <PlaceActions slug={trek.slug} village={villageIndex || undefined} google={directions}/>
+              <GuideTools key={villageIndex} slug={trek.slug} title={trek.name} region={trek.region}
+                base={village?.name || trek.baseVillage} point={point} packing={trek.thingsToBring || []}
+                body={[trek.difficulty,trek.duration,trek.description,village?.routeDescription,
+                  ...Object.values(trek.howToReach || {}),...(trek.thingsToBring||[])].filter(Boolean).join("\n")}/>
+            </div>
 
             {/* Regional Weather Widget (Loaded on Scroll) */}
             <ScrollDeferredSection
@@ -451,7 +447,8 @@ export default function TrekDetailClientView({
                 </div>
               }
             >
-              <WeatherWidget region={trek.region} bestSeason={trek.bestSeason} />
+              <WeatherWidget key={trek.slug + villageIndex} region={trek.region} bestSeason={trek.bestSeason}
+                point={point} label={village?.name || trek.baseVillage || trek.name} />
             </ScrollDeferredSection>
 
             {/* Nearby Stays in Region (Loaded on Scroll) */}

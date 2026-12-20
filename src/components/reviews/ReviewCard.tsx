@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Star, ThumbsUp, CheckCircle, Calendar, UserCheck } from "lucide-react";
+import { Star, ThumbsUp, Calendar } from "lucide-react";
 import { Review } from "@/types/review";
 
 interface Props {
@@ -31,7 +31,7 @@ export default function ReviewCard({ review }: Props) {
   const initial = review.userName?.[0]?.toUpperCase() || "T";
 
   return (
-    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#e2ede0] shadow-xs space-y-3 transition-all hover:border-[#cadbc7]">
+    <div className="[overflow-wrap:anywhere] bg-white rounded-2xl p-4 sm:p-5 border border-[#e2ede0] shadow-xs space-y-3 transition-all hover:border-[#cadbc7]">
       {/* Top Header: Avatar, Name, Rating & Badges */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -41,11 +41,6 @@ export default function ReviewCard({ review }: Props) {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <h4 className="font-bold text-sm text-[#102416] truncate">{review.userName}</h4>
-              {review.verifiedBooking && (
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  <CheckCircle size={10} className="text-emerald-600" /> Verified Traveler
-                </span>
-              )}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-[#526b58] mt-0.5 flex-wrap">
               {review.travelerType && (
@@ -81,7 +76,10 @@ export default function ReviewCard({ review }: Props) {
         {review.comment}
       </p>
 
-      {/* Bottom Footer: Helpful Thumbs-Up */}
+      {review.tip && <div className="rounded-xl bg-[#edf3eb] px-3 py-2 text-sm text-[#204e3a]">
+        <strong className="block text-xs mb-1">Traveller tip</strong>
+        {review.tip}
+      </div>}
       <div className="flex items-center justify-between pt-2 border-t border-[#f0f4ef] text-xs">
         <span className="text-[11px] text-gray-400">
           {new Date(review.createdAt).toLocaleDateString("en-IN", {

@@ -4,6 +4,7 @@ import { GoogleAnalytics } from '@next/third-parties/google'
 import dynamic from 'next/dynamic'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
+import {SavedProvider} from "@/components/SavedPlaces"
 import { CartProvider } from '@/context/CartContext'
 
 const AIChatWidget = dynamic(() => import('@/components/ai/AIChatWidget'), {
@@ -21,6 +22,7 @@ const playfair = Playfair_Display({
 })
 
 export const metadata: Metadata = {
+  manifest: '/travel.webmanifest',
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://visitkokan.in'),
   title: {
     default: 'Visit Kokan — Discover the Konkan Coast',
@@ -49,10 +51,9 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           <CartProvider>
-            {children}
+            <SavedProvider>{children}<AIChatWidget /></SavedProvider>
           </CartProvider>
         </AuthProvider>
-        <AIChatWidget />
         {gaMeasurementId && <GoogleAnalytics gaId={gaMeasurementId} />}
        
       </body>

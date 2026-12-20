@@ -1,4 +1,5 @@
 "use client";
+import {SavedLink} from "@/components/SavedPlaces";
 
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -142,6 +143,7 @@ export default function PublicTopBar() {
                   >
                     <LayoutDashboard className="w-4 h-4" /> Dashboard
                   </Link>
+                  <SavedLink onClick={()=>setProfileOpen(false)}/>
                   {role !== "vendor" && (
                     <Link
                       href="/vendor/register"

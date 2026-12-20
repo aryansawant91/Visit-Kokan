@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Droplets, Wind, Thermometer, Sun, Compass } from "lucide-react";
+import { Droplets, Wind } from "lucide-react";
+import { localPlaces } from "@/lib/tripPlaces";
+import { forecastDays, weatherNotice, type ForecastDay } from "@/lib/travelForecast";
+import LocalEvents from "./LocalEvents";
 
 interface Props {
   region: string;
   bestSeason: string;
+  slug?: string;
+  label?: string;
+  point?: { lat: number; lng: number };
 }
 
 interface LiveWeather {
@@ -15,6 +21,8 @@ interface LiveWeather {
   windSpeed: number;
   weatherCode: number;
   isDay: number;
+  days: ForecastDay[];
+  time: string;
 }
 
 const REGION_COORDS: Record<string, { lat: number; lon: number; name: string }> = {
@@ -38,11 +46,11 @@ const REGION_COORDS: Record<string, { lat: number; lon: number; name: string }> 
 function getCoords(regionName: string) {
   const norm = regionName?.toLowerCase().trim() || "";
   for (const [key, value] of Object.entries(REGION_COORDS)) {
-    if (norm.includes(key) || key.includes(norm)) {
+    if (norm.includes(key)) {
       return value;
     }
   }
-  return { lat: 16.9902, lon: 73.3120, name: regionName || "Kokan Coast" };
+  return null;
 }
 
 function getWeatherInfo(code: number, isDay: number = 1): { label: string; emoji: string } {
@@ -75,24 +83,30 @@ function getWeatherInfo(code: number, isDay: number = 1): { label: string; emoji
     case 99:
       return { label: "Thunderstorms", emoji: "⛈️" };
     default:
-      return { label: "Pleasant", emoji: "🌤️" };
+      return { label: "Other conditions", emoji: "🌡️" };
   }
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const RAINFALL = [5, 5, 10, 15, 30, 250, 400, 380, 200, 80, 30, 10];
-
-export default function WeatherWidget({ region, bestSeason }: Props) {
+export default function WeatherWidget({ region, bestSeason, slug, point, label }: Props) {
   const [weather, setWeather] = useState<LiveWeather | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const matched = getCoords(region);
-  const currentMonth = new Date().getMonth();
-  const maxRain = Math.max(...RAINFALL);
-
+  const place = localPlaces.find(p => p.id === slug);
+  const pin = point || place;
+  const matched = pin && Number.isFinite(pin.lat) && Number.isFinite(pin.lng) && (pin.lat || pin.lng)
+    ? { lat: pin.lat, lon: pin.lng, name: label || place?.name }
+    : getCoords(region);
+  const lat = matched?.lat, lon = matched?.lon;
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
+    setWeather(null);
+    if (lat == null || lon == null) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     let isMounted = true;
-    const cacheKey = `vk_weather_${matched.lat}_${matched.lon}`;
+    const cacheKey = `vk_forecast_v1_${lat}_${lon}`;
 
     if (typeof window !== "undefined") {
       try {
@@ -108,23 +122,28 @@ export default function WeatherWidget({ region, bestSeason }: Props) {
       } catch {}
     }
 
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${matched.lat}&longitude=${matched.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&timezone=Asia%2FKolkata`;
-
-    fetch(url)
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&daily=weather_code,precipitation_probability_max,temperature_2m_max&forecast_days=3&timezone=Asia%2FKolkata`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    fetch(url, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch weather");
         return res.json();
       })
       .then((data) => {
         if (!isMounted) return;
-        if (data?.current) {
+        const current = data?.current;
+        if (typeof current?.time === "string" && [current.temperature_2m, current.apparent_temperature,
+          current.relative_humidity_2m, current.wind_speed_10m, current.weather_code].every(Number.isFinite)) {
           const parsedWeather: LiveWeather = {
             temperature: Math.round(data.current.temperature_2m),
             feelsLike: Math.round(data.current.apparent_temperature),
             humidity: data.current.relative_humidity_2m,
             windSpeed: Math.round(data.current.wind_speed_10m),
             weatherCode: data.current.weather_code,
-            isDay: data.current.is_day ?? 1,
+            isDay: current.is_day ?? 1,
+            time: current.time.slice(11, 16),
+            days: forecastDays(data.daily),
           };
           setWeather(parsedWeather);
           try {
@@ -135,14 +154,17 @@ export default function WeatherWidget({ region, bestSeason }: Props) {
       })
       .catch(() => {
         if (isMounted) setLoading(false);
-      });
+      }).finally(() => clearTimeout(timer));
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [matched.lat, matched.lon]);
+  }, [lat, lon, refresh]);
 
   const weatherInfo = weather ? getWeatherInfo(weather.weatherCode, weather.isDay) : null;
+  const notice = weather && weatherNotice(weather.weatherCode, weather.days);
 
   return (
     <div className="bg-white rounded-3xl p-5 border border-[#d6e2d4] shadow-sm">
@@ -152,11 +174,7 @@ export default function WeatherWidget({ region, bestSeason }: Props) {
           <span>🌦️</span> Climate & Weather
         </h3>
 
-        {/* Live indicator badge */}
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          Live Weather
-        </span>
+        {weather && <span className="text-xs text-[#526b58]">{weather.time} IST</span>}
       </div>
 
       {/* Live Weather Card */}
@@ -179,7 +197,7 @@ export default function WeatherWidget({ region, bestSeason }: Props) {
                   </span>
                 </div>
                 <p className="text-[11px] text-[#526b58] font-medium mt-0.5">
-                  Feels like {weather.feelsLike}°C in {matched.name}
+                  Feels like {weather.feelsLike}°C in {matched?.name}
                 </p>
               </div>
             </div>
@@ -196,48 +214,28 @@ export default function WeatherWidget({ region, bestSeason }: Props) {
               <span>Wind: <strong>{weather.windSpeed} km/h</strong></span>
             </div>
           </div>
+          {notice && <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-950">{notice}</p>}
+          {weather.days.length > 0 && <details className="mt-2 text-xs text-[#204e3a]">
+            <summary className="py-3 cursor-pointer font-bold">3-day forecast</summary>
+            {weather.days.map(day => <div key={day.date} className="flex flex-wrap gap-2 justify-between py-2 border-t border-[#d8e5d5]">
+              <strong>{day.label}</strong>
+              <span>{getWeatherInfo(day.code).label}</span>
+              <span>{day.high != null && day.high + "°C high"} {day.rain != null && " · " + day.rain + "% rain"}</span>
+            </div>)}
+          </details>}
+          <a className="text-xs underline text-[#365841]" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Forecast by Open-Meteo</a>
         </div>
       ) : (
         <div className="bg-[#edf3eb] rounded-2xl p-3.5 mb-4 text-center">
           <p className="text-xs text-[#526b58] font-medium">
-            Tropical coastal climate with pleasant sea breezes.
+            Weather unavailable. {matched && <button type="button" className="underline py-2" onClick={() => setRefresh(n => n + 1)}>Try again</button>}
           </p>
         </div>
       )}
 
-      {/* Monthly Rainfall Pattern Chart */}
-      <div className="mt-2">
-        <div className="flex items-center justify-between mb-1.5">
-          <p className="text-[11px] font-bold text-[#142e1b]">Annual Rainfall Pattern (mm)</p>
-          <span className="text-[10px] text-[#6b8571] font-medium">IMD Coastal Average</span>
-        </div>
-
-        <div className="flex items-end gap-1 h-14 pt-2">
-          {RAINFALL.map((rain, i) => (
-            <div key={i} className="flex-1 flex flex-col items-center gap-0.5">
-              <div
-                className={`w-full rounded-t transition-all ${
-                  i === currentMonth ? "bg-[#2D6A4F]" : "bg-[#2D6A4F]/25"
-                }`}
-                style={{ height: `${(rain / maxRain) * 44}px` }}
-              />
-            </div>
-          ))}
-        </div>
-
-        <div className="flex gap-1 mt-1.5">
-          {MONTHS.map((m, i) => (
-            <div
-              key={m}
-              className={`flex-1 text-center text-[8.5px] font-bold ${
-                i === currentMonth ? "text-[#2D6A4F]" : "text-[#7f9884]"
-              }`}
-            >
-              {m}
-            </div>
-          ))}
-        </div>
-      </div>
+      <a href="https://mausam.imd.gov.in/" target="_blank" rel="noopener noreferrer"
+        className="text-xs text-[#204e3a] underline font-semibold py-2 inline-block">Check official IMD warnings ↗</a>
+      <LocalEvents region={region} slug={slug} />
 
       {/* Best Season Recommendation */}
       {bestSeason && (

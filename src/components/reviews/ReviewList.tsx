@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Review, ReviewStats } from "@/types/review";
+import { Review } from "@/types/review";
+import { computeStats } from "@/lib/reviewStats";
 import RatingSummary from "./RatingSummary";
 import ReviewCard from "./ReviewCard";
 import ReviewForm from "./ReviewForm";
@@ -14,23 +15,35 @@ interface Props {
   openFormTrigger?: number;
 }
 
-type FilterOption = "all" | "5star" | "family" | "couple";
+type FilterOption = "tips" | "all" | "5star" | "family" | "couple";
 
 export default function ReviewList({ targetType, targetId, targetName, openFormTrigger }: Props) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [stats, setStats] = useState<ReviewStats>({
-    averageRating: 0,
-    totalReviews: 0,
-    breakdown: [5, 4, 3, 2, 1].map((s) => ({ star: s, count: 0, percent: 0 })),
-  });
+  const stats = React.useMemo(() => computeStats(reviews), [reviews]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterOption>("all");
   const [successToast, setSuccessToast] = useState(false);
 
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    fetchReviews();
-  }, [targetType, targetId]);
+    const controller = new AbortController();
+    setFailed(false);
+    setLoading(true);
+    setReviews([]);
+    setActiveFilter("all");
+    const params = new URLSearchParams({targetType, targetId});
+    fetch("/api/reviews?" + params, {signal: controller.signal})
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) setReviews(data.reviews);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [targetType, targetId, retry]);
 
   useEffect(() => {
     if (openFormTrigger && openFormTrigger > 0) {
@@ -38,41 +51,17 @@ export default function ReviewList({ targetType, targetId, targetName, openFormT
     }
   }, [openFormTrigger]);
 
-  const fetchReviews = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/reviews?targetType=${targetType}&targetId=${targetId}`);
-      const data = await res.json();
-      if (data.reviews) {
-        setReviews(data.reviews);
-      }
-      if (data.stats) {
-        setStats(data.stats);
-      }
-    } catch (err) {
-      console.error("Failed to fetch reviews:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleReviewSuccess = (newReview: Review) => {
     setReviews((prev) => [newReview, ...prev]);
-    setStats((prev) => {
-      const newTotal = prev.totalReviews + 1;
-      const sum = prev.averageRating * prev.totalReviews + newReview.rating;
-      return {
-        ...prev,
-        totalReviews: newTotal,
-        averageRating: Math.round((sum / newTotal) * 10) / 10,
-      };
-    });
+    setFailed(false);
+    setActiveFilter("all");
     setShowForm(false);
     setSuccessToast(true);
     setTimeout(() => setSuccessToast(false), 4000);
   };
 
   const filteredReviews = reviews.filter((r) => {
+    if (activeFilter === "tips") return Boolean(r.tip);
     if (activeFilter === "5star") return r.rating === 5;
     if (activeFilter === "family") return r.travelerType?.toLowerCase().includes("family");
     if (activeFilter === "couple") return r.travelerType?.toLowerCase().includes("couple");
@@ -110,7 +99,7 @@ export default function ReviewList({ targetType, targetId, targetName, openFormT
       )}
 
       {/* 3. Review Filter Chips */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      {reviews.length > 0 && <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1 shrink-0">
           <Filter size={12} /> Filter:
         </span>
@@ -124,6 +113,11 @@ export default function ReviewList({ targetType, targetId, targetName, openFormT
         >
           All Reviews ({reviews.length})
         </button>
+        {reviews.some(r => r.tip) && <button type="button" onClick={() => setActiveFilter("tips")}
+          aria-pressed={activeFilter === "tips"}
+          className="shrink-0 px-3 py-2 rounded-full text-xs font-semibold border border-[#cadbc7] text-[#204e3a] aria-pressed:bg-[#1b4329] aria-pressed:text-white">
+          Traveller tips ({reviews.filter(r => r.tip).length})
+        </button>}
         <button
           onClick={() => setActiveFilter("5star")}
           className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
@@ -155,7 +149,7 @@ export default function ReviewList({ targetType, targetId, targetName, openFormT
         >
           Couples
         </button>
-      </div>
+      </div>}
 
       {/* 4. List of Reviews */}
       {loading ? (
@@ -179,7 +173,9 @@ export default function ReviewList({ targetType, targetId, targetName, openFormT
             </div>
           ))}
         </div>
-      ) : filteredReviews.length > 0 ? (
+      ) : failed ? (
+        <button type="button" onClick={() => setRetry(n => n + 1)} className="text-sm underline p-2">Reviews unavailable · Retry</button>
+      ) : !reviews.length ? null : filteredReviews.length > 0 ? (
         <div className="space-y-3">
           {filteredReviews.map((review) => (
             <ReviewCard key={review.id} review={review} />

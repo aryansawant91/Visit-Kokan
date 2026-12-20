@@ -297,6 +297,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Link href="/admin/partners" className="rounded-xl bg-white/10 px-3 py-2 text-white">Partners &amp; revenue</Link>
           <button
             type="button"
             onClick={() => loadStats(true)}

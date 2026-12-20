@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
+import type {SearchStats} from "@/lib/searchInsights";
 import {
   Flame,
   MessageCircle,
@@ -83,17 +84,24 @@ export default function AdminCtaAnalyticsPage() {
     "all" | "whatsapp_enquiry_click" | "banner_cta_click" | "trek_book_click" | "other"
   >("all");
 
+  const [stats,setStats]=useState<SearchStats|null|undefined>();
+  const requestId=useRef(0);
   const fetchAnalytics = async (range: "7" | "30" | "all" = days) => {
     setLoading(true);
+    const id=++requestId.current;
+    setStats(undefined);
+    void fetch("/api/admin/analytics/search?days="+range)
+      .then(r=>r.ok?r.json():null).catch(()=>null)
+      .then(result=>{if(id===requestId.current)setStats(result)});
     try {
       const res = await fetch(`/api/admin/analytics/cta-clicks?days=${range}`);
       if (!res.ok) throw new Error("Failed to load CTA analytics");
       const json = await res.json();
-      setData(json);
+      if(id===requestId.current)setData(json);
     } catch {
       toast.error("Could not load CTA & User Behavior analytics");
     } finally {
-      setLoading(false);
+      if(id===requestId.current)setLoading(false);
     }
   };
 
@@ -299,6 +307,18 @@ export default function AdminCtaAnalyticsPage() {
         </div>
       </div>
 
+      <section className="bg-white/5 rounded-2xl border border-white/10 p-4 text-white">
+        <h2 className="font-semibold">Site searches</h2>
+        {!stats?<p className="text-xs text-white/70 mt-2">{stats===null?"Search data unavailable":"Loading…"}</p>:<>
+          <p className="text-xs text-white/70 my-2">{stats.total} searches · {stats.empty} without results {stats.limited && " · Latest 1,500 daily term totals"}</p>
+          <div className="grid sm:grid-cols-2 gap-5">
+          {(["top","misses"] as const).map(key=><div key={key}>
+            <h3 className="font-medium text-sm text-[#64d69a]">{key==="top"?"Popular searches":"No matching results"}</h3>
+            {stats[key].length===0 && <p className="text-white/60 text-xs mt-2">No searches here yet</p>}
+            {stats[key].map(([term,count])=><div key={term} className="flex justify-between gap-2 border-t border-white/10 mt-2 pt-1 text-sm"><span className="break-all">{term}</span><b>{count}</b></div>)}
+          </div>)}
+          </div></>}
+      </section>
       {/* KPI Strip */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {[

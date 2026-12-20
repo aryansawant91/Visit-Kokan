@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import PlaceActions from "@/components/map/PlaceActions";
 import {
   Compass,
   MapPin,
@@ -8,10 +9,6 @@ import {
   Mountain,
   Clock,
   Ruler,
-  Wind,
-  Umbrella,
-  Sun,
-  Eye,
   Train,
   Bus,
   Car,
@@ -28,20 +25,22 @@ import {
   Share2,
   Route
 } from "lucide-react";
-import { Trek, BaseVillageInfo } from "@/types/trek";
+import { Trek } from "@/types/trek";
 import LanguageToggle from "@/components/ui/LanguageToggle";
 import { useMarathiReader } from "@/hooks/useMarathiReader";
 
 interface Props {
   trek: Trek;
+  selectedVillageIndex: number;
+  setSelectedVillageIndex: (index: number) => void;
+  navUrl: string;
 }
 
-export default function DurgTrekGuide({ trek }: Props) {
+export default function DurgTrekGuide({ trek, selectedVillageIndex, setSelectedVillageIndex, navUrl }: Props) {
   const [activeTab, setActiveTab] = useState<"about" | "routes" | "reach" | "trail" | "itinerary">("about");
   const [historyExpanded, setHistoryExpanded] = useState(false);
-  const [selectedVillageIndex, setSelectedVillageIndex] = useState(0);
 
-  const baseVillages: BaseVillageInfo[] = trek.baseVillages && trek.baseVillages.length > 0
+  const baseVillages = trek.baseVillages && trek.baseVillages.length > 0
     ? trek.baseVillages
     : [
         {
@@ -53,7 +52,7 @@ export default function DurgTrekGuide({ trek }: Props) {
           trailDuration: trek.duration || "3 - 4 Hours",
           popularFor: "Main standard trekking trail to the summit",
           routeDescription: `Starting point for ${trek.name}. The trail ascends via the main historic path with marked stone stairs and scenic viewpoints.`,
-          coordinates: trek.coordinates || { lat: 18.2758, lng: 73.6231 }
+          coordinates: trek.coordinates
         }
       ];
 
@@ -72,19 +71,6 @@ export default function DurgTrekGuide({ trek }: Props) {
     },
     `${trek.name} Fort Sahyadri Expedition Guide`
   );
-
-  // Dynamic Navigation URL for selected base village
-  const navUrl = currentVillage.coordinates
-    ? `https://www.google.com/maps/dir/?api=1&destination=${currentVillage.coordinates.lat},${currentVillage.coordinates.lng}`
-    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${currentVillage.name} ${trek.name} Maharashtra`)}`;
-
-  const weather = trek.weatherStats || {
-    temp: "25°C",
-    wind: "18 km/h Wind",
-    rainProb: "15% Rain (24h)",
-    uv: "UV 6",
-    visibility: "16 km Visibility"
-  };
 
   const elevation = trek.elevation || trek.maxAltitude || "Sahyadri Peak";
   const trailDistance = currentVillage.distanceFromBase || trek.distance || "5.0 Km";
@@ -141,25 +127,6 @@ export default function DurgTrekGuide({ trek }: Props) {
             <p className="text-[10px] text-[#69846f] font-bold uppercase tracking-wider">Type</p>
             <p className="text-xs sm:text-sm font-black text-[#2D6A4F] mt-0.5 truncate">Fort</p>
           </div>
-        </div>
-
-        {/* Live Weather Metrics Strip */}
-        <div className="flex items-center justify-between text-[11px] font-semibold text-[#3d5343] py-2 px-3.5 bg-[#edf3eb] rounded-xl border border-[#d6e3d3] overflow-x-auto gap-2 scrollbar-none mb-4">
-          <span className="flex items-center gap-1 font-bold text-[#0f2416] shrink-0">
-            <Sun size={13} className="text-amber-500" /> {weather.temp || "25°C"}
-          </span>
-          <span className="text-gray-300">|</span>
-          <span className="flex items-center gap-1 shrink-0">
-            <Wind size={13} className="text-blue-500" /> {weather.wind || "18 km/h"}
-          </span>
-          <span className="text-gray-300">|</span>
-          <span className="flex items-center gap-1 shrink-0">
-            <Umbrella size={13} className="text-indigo-500" /> {weather.rainProb || "15% Rain"}
-          </span>
-          <span className="text-gray-300">|</span>
-          <span className="flex items-center gap-1 shrink-0">
-            <Eye size={13} className="text-teal-600" /> {weather.visibility || "16 km Vis"}
-          </span>
         </div>
 
         {/* ── INTERACTIVE MULTIPLE BASE VILLAGES SELECTOR ── */}
@@ -257,22 +224,7 @@ export default function DurgTrekGuide({ trek }: Props) {
             </p>
 
             {/* Direct Google Maps Navigation to this specific village */}
-            <div className="pt-1 flex flex-col sm:flex-row items-center gap-2.5">
-              <a
-                href={navUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:flex-1 px-4 py-2.5 bg-gradient-to-r from-[#1E4D38] to-[#2D6A4F] hover:brightness-110 active:scale-98 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 group cursor-pointer"
-              >
-                <Navigation size={14} className="text-emerald-300 group-hover:rotate-45 transition-transform" />
-                <span>Start Navigation to {currentVillage.name} Base</span>
-                <ChevronRight size={13} className="opacity-70" />
-              </a>
-
-              <span className="text-[11px] text-[#526b58] font-medium text-center">
-                GPS: {currentVillage.coordinates?.lat.toFixed(4)}, {currentVillage.coordinates?.lng.toFixed(4)}
-              </span>
-            </div>
+            <PlaceActions slug={trek.slug} village={selectedVillageIndex || undefined} google={navUrl}/>
           </div>
         </div>
       </div>
@@ -460,15 +412,7 @@ export default function DurgTrekGuide({ trek }: Props) {
             </div>
 
             {/* 1-Click GPS Navigation */}
-            <a
-              href={navUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-3 bg-[#edf3eb] hover:bg-[#e2ede0] text-[#1b3d26] text-xs font-bold rounded-xl border border-[#cadbc7] transition-all flex items-center justify-center gap-2 group cursor-pointer"
-            >
-              <Navigation size={14} className="text-[#2D6A4F] group-hover:rotate-45 transition-transform" />
-              <span>Open Turn-by-Turn GPS Navigation in Google Maps</span>
-            </a>
+            <PlaceActions slug={trek.slug} village={selectedVillageIndex || undefined} google={navUrl}/>
           </div>
         )}
 

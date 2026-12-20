@@ -1,3 +1,4 @@
+import {SaveHeart} from "@/components/SavedPlaces";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -85,6 +86,7 @@ export default async function ListingPage({ params }: { params: any }) {
         <Image src={heroImage} alt={listing.name} fill className="object-cover" priority />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" />
 
+        <div className="absolute right-5 top-5 z-10"><SaveHeart item={{kind:"listings",slug:listing.slug,name:listing.name,region:listing.region||"",image:heroImage||""}}/></div>
         <div className="absolute top-6 left-6 z-10">
           <Link
             href="/listings"

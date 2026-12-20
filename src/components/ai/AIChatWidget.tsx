@@ -6,12 +6,19 @@ import Link from "next/link";
 import { MapPin, Compass, Sparkles, MessageCircle, ArrowRight, ExternalLink } from "lucide-react";
 import { getPageContext } from "@/lib/ai/pageContext";
 import ItineraryModal, { ItineraryData } from "./ItineraryModal";
-import { ALL_WEBSITE_TREKS, ALL_WEBSITE_DESTINATIONS, PLATFORM_INFO } from "@/lib/ai/kokanWebsiteData";
+import { ALL_WEBSITE_TREKS, ALL_WEBSITE_DESTINATIONS } from "@/lib/ai/kokanWebsiteData";
+import { useAuth } from "@/context/AuthContext";
+import {readPrefs} from "@/lib/travelPrefs";
+import {useSaved} from "@/components/SavedPlaces";
 
 interface Message {
     role: "user" | "assistant";
     content: string;
     itinerary?: ItineraryData;
+    login?: boolean;
+    choices?: string[];
+    conversation?: {trek?:string;seen:string[];draft?:unknown};
+    card?: {slug:string;name:string;region:string;difficulty:string;highlights:string[]};
 }
 
 const DESTINATION_IMAGES: Record<string, string> = {
@@ -45,68 +52,13 @@ interface EntityCardData {
     slug?: string;
 }
 
-function getEntityForItinerary(itinerary: ItineraryData): EntityCardData {
-    const query = `${itinerary.title} ${itinerary.subtitle || ""}`.toLowerCase();
-
-    // 1. Check if matches a trek
-    const matchedTrek = ALL_WEBSITE_TREKS.find(t =>
-        query.includes(t.slug) ||
-        query.includes(t.name.toLowerCase()) ||
-        t.slug.split("-").some(part => part.length > 3 && query.includes(part))
-    );
-
-    if (matchedTrek) {
-        return {
-            type: "trek",
-            name: matchedTrek.name,
-            image: `/images/treks/${matchedTrek.slug}/1.jpg`,
-            badge: `🥾 ${matchedTrek.difficulty.toUpperCase()} TREK`,
-            priceOrRating: `₹1,499 / person`,
-            location: `${matchedTrek.baseVillage || matchedTrek.region} • ${matchedTrek.elevation || "Sahyadri"}`,
-            highlights: matchedTrek.highlights
-                ? matchedTrek.highlights.split(";").map(h => h.trim().replace(/^[^a-zA-Z0-9]+/, "")).slice(0, 3)
-                : ["Guided Expedition", "Safety Briefing"],
-            href: `/treks/${matchedTrek.slug}`,
-            slug: matchedTrek.slug,
-        };
-    }
-
-    // 2. Check if matches a destination
-    const matchedDest = ALL_WEBSITE_DESTINATIONS.find(d =>
-        query.includes(d.slug) ||
-        query.includes(d.name.toLowerCase()) ||
-        d.slug.split("-").some(part => part.length > 3 && query.includes(part))
-    );
-
-    if (matchedDest) {
-        const destImg = DESTINATION_IMAGES[matchedDest.slug] || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80";
-        return {
-            type: "destination",
-            name: matchedDest.name,
-            image: destImg,
-            badge: `📍 ${matchedDest.category.toUpperCase()} • ${matchedDest.region}`,
-            priceOrRating: `⭐ 4.8 Rating`,
-            location: `${matchedDest.region}, Konkan`,
-            highlights: matchedDest.highlights
-                ? matchedDest.highlights.split(";").map(h => h.trim()).slice(0, 3)
-                : ["Scenic Views", "Coastal Culture"],
-            href: `/destinations/${matchedDest.slug}`,
-            slug: matchedDest.slug,
-        };
-    }
-
-    return {
-        type: "destination",
-        name: itinerary.title,
-        image: "/images/banners/coastal-getaways.jpg",
-        badge: "✨ CURATED KONKAN PLAN",
-        priceOrRating: itinerary.totalBudget ? `Est. ${itinerary.totalBudget}` : "⭐ Verified Plan",
-        location: itinerary.subtitle || "Konkan Coast & Sahyadris",
-        highlights: ["Detailed Timeline", "Verified Transit", "Local Food"],
-    };
-}
-
-function extractMentionedEntitiesFromText(content: string): EntityCardData[] {
+function extractMentionedEntitiesFromText(content: string, record?: Message["card"]): EntityCardData[] {
+    if (record) return [{
+        type:"trek",name:record.name,slug:record.slug,href:"/treks/"+record.slug,
+        image:"/images/treks/"+record.slug+"/1.jpg",location:record.region,
+        badge:"🥾 "+record.difficulty.toUpperCase()+" TREK",priceOrRating:"View trek",
+        highlights:record.highlights
+    }];
     if (!content) return [];
     const results: EntityCardData[] = [];
     const seen = new Set<string>();
@@ -124,7 +76,7 @@ function extractMentionedEntitiesFromText(content: string): EntityCardData[] {
                 name: trek.name,
                 image: `/images/treks/${trek.slug}/1.jpg`,
                 badge: `🥾 ${trek.difficulty.toUpperCase()} TREK`,
-                priceOrRating: `₹1,499 / person`,
+                priceOrRating: "View trek",
                 location: `${trek.baseVillage || trek.region} • ${trek.elevation || "Sahyadri"}`,
                 highlights: trek.highlights
                     ? trek.highlights.split(";").map(h => h.trim().replace(/^[^a-zA-Z0-9]+/, "")).slice(0, 3)
@@ -132,31 +84,6 @@ function extractMentionedEntitiesFromText(content: string): EntityCardData[] {
                 href: `/treks/${trek.slug}`,
                 slug: trek.slug,
             });
-        }
-    }
-
-    // Name keyword fallback for treks
-    if (results.length === 0) {
-        const lower = content.toLowerCase();
-        for (const trek of ALL_WEBSITE_TREKS) {
-            const cleanName = trek.name.toLowerCase().replace(/trek|expedition|trail|fort|pinnacle/g, "").trim();
-            if (cleanName.length > 3 && lower.includes(cleanName) && !seen.has(trek.slug)) {
-                seen.add(trek.slug);
-                results.push({
-                    type: "trek",
-                    name: trek.name,
-                    image: `/images/treks/${trek.slug}/1.jpg`,
-                    badge: `🥾 ${trek.difficulty.toUpperCase()} TREK`,
-                    priceOrRating: `₹1,499 / person`,
-                    location: `${trek.baseVillage || trek.region} • ${trek.elevation || "Sahyadri"}`,
-                    highlights: trek.highlights
-                        ? trek.highlights.split(";").map(h => h.trim().replace(/^[^a-zA-Z0-9]+/, "")).slice(0, 3)
-                        : ["Guided Expedition", "Safety Briefing"],
-                    href: `/treks/${trek.slug}`,
-                    slug: trek.slug,
-                });
-                break;
-            }
         }
     }
 
@@ -174,7 +101,7 @@ function extractMentionedEntitiesFromText(content: string): EntityCardData[] {
                 name: dest.name,
                 image: destImg,
                 badge: `📍 ${dest.category.toUpperCase()} • ${dest.region}`,
-                priceOrRating: `⭐ 4.8 Rating`,
+                priceOrRating: `Explore`,
                 location: `${dest.region}, Konkan`,
                 highlights: dest.highlights
                     ? dest.highlights.split(";").map(h => h.trim()).slice(0, 3)
@@ -186,17 +113,6 @@ function extractMentionedEntitiesFromText(content: string): EntityCardData[] {
     }
 
     return results.slice(0, 2);
-}
-
-function getStopCategoryIcon(type: string, place: string = ""): string {
-    const p = place.toLowerCase();
-    if (p.includes("climb") || p.includes("ascent") || p.includes("trek") || p.includes("ridge")) return "🥾";
-    if (p.includes("descent") || p.includes("downhill")) return "🚶‍♂️";
-    if (p.includes("fort") || p.includes("machi") || p.includes("darwaza") || p.includes("bastion") || p.includes("temple")) return "🏰";
-    if (p.includes("food") || p.includes("breakfast") || p.includes("lunch") || p.includes("feast") || p.includes("bhakri") || type === "food") return "🍛";
-    if (p.includes("drive") || p.includes("mumbai") || p.includes("pune") || p.includes("expressway") || p.includes("cab") || type === "transport") return "🚗";
-    if (p.includes("beach") || p.includes("sea") || p.includes("coast")) return "🌊";
-    return "📍";
 }
 
 function VisualCardItem({
@@ -290,75 +206,6 @@ function VisualCardItem({
     );
 }
 
-function VisualStopCards({
-    itinerary,
-    onOpenItinerary,
-}: {
-    itinerary: ItineraryData;
-    onOpenItinerary: () => void;
-}) {
-    const day1 = itinerary.days?.[0];
-    if (!day1 || !day1.stops || day1.stops.length === 0) return null;
-
-    return (
-        <div className="mt-2 space-y-1.5 w-full">
-            <div className="flex items-center justify-between text-[11px] font-bold text-gray-800 px-1 pt-1">
-                <span className="flex items-center gap-1.5 text-teal-900">
-                    <Compass size={13} className="text-teal-600" />
-                    <span>{day1.title || "Day 1 Mountain Itinerary"}</span>
-                </span>
-                <span className="text-[10px] bg-teal-50 text-teal-800 font-semibold px-2 py-0.5 rounded-full border border-teal-100">
-                    {day1.stops.length} Stops
-                </span>
-            </div>
-
-            <div className="space-y-1.5">
-                {day1.stops.slice(0, 4).map((stop, sIdx) => (
-                    <div
-                        key={sIdx}
-                        className="bg-white rounded-xl p-2.5 border border-gray-200/80 shadow-xs hover:border-teal-300 transition-all flex items-start gap-2.5"
-                    >
-                        <div className="flex flex-col items-center flex-shrink-0">
-                            <span className="text-base leading-none">
-                                {getStopCategoryIcon(stop.type, stop.place)}
-                            </span>
-                            <span className="text-[9px] font-black text-teal-800 bg-teal-50 px-1 py-0.5 rounded mt-1 whitespace-nowrap">
-                                {stop.time}
-                            </span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between gap-1">
-                                <h5 className="font-bold text-xs text-gray-900 truncate">
-                                    {stop.place}
-                                </h5>
-                                {stop.cost && (
-                                    <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded flex-shrink-0">
-                                        {stop.cost}
-                                    </span>
-                                )}
-                            </div>
-                            {stop.description && (
-                                <p className="text-[11px] text-gray-600 line-clamp-2 mt-0.5 leading-snug">
-                                    {stop.description}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {day1.stops.length > 4 && (
-                <button
-                    onClick={onOpenItinerary}
-                    className="w-full text-center py-1.5 text-[11px] text-teal-700 font-bold hover:text-teal-900 bg-teal-50/70 hover:bg-teal-100/70 rounded-xl transition-colors cursor-pointer"
-                >
-                    + View all {day1.stops.length} stops & transit directions →
-                </button>
-            )}
-        </div>
-    );
-}
-
 function parseInlineTokens(rawText: string, lineIdx: number): React.ReactNode[] {
     const parts: React.ReactNode[] = [];
     let keyCounter = 0;
@@ -372,122 +219,16 @@ function parseInlineTokens(rawText: string, lineIdx: number): React.ReactNode[] 
             parts.push(rawText.substring(lastIndex, match.index));
         }
 
-        // Branch 1: **[label](url)**
-        if (match[1] && match[2]) {
-            const label = match[1];
-            const url = match[2];
-            const isInternal = url.startsWith("/");
-            parts.push(
-                isInternal ? (
-                    <Link
-                        key={`link-${lineIdx}-${keyCounter++}`}
-                        href={url}
-                        className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                    >
-                        {label}
-                    </Link>
-                ) : (
-                    <a
-                        key={`ext-${lineIdx}-${keyCounter++}`}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                    >
-                        {label}
-                    </a>
-                )
-            );
-        }
-        // Branch 2: [**label**](url)
-        else if (match[3] && match[4]) {
-            const label = match[3];
-            const url = match[4];
-            const isInternal = url.startsWith("/");
-            parts.push(
-                isInternal ? (
-                    <Link
-                        key={`link-${lineIdx}-${keyCounter++}`}
-                        href={url}
-                        className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                    >
-                        {label}
-                    </Link>
-                ) : (
-                    <a
-                        key={`ext-${lineIdx}-${keyCounter++}`}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                    >
-                        {label}
-                    </a>
-                )
-            );
-        }
-        // Branch 3: [label](url)
-        else if (match[5] && match[6]) {
-            const label = match[5];
-            const url = match[6];
-            const isInternal = url.startsWith("/");
-            parts.push(
-                isInternal ? (
-                    <Link
-                        key={`link-${lineIdx}-${keyCounter++}`}
-                        href={url}
-                        className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                    >
-                        {label}
-                    </Link>
-                ) : (
-                    <a
-                        key={`ext-${lineIdx}-${keyCounter++}`}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                    >
-                        {label}
-                    </a>
-                )
-            );
-        }
-        // Branch 4: **bold**
-        else if (match[7]) {
-            const innerLink = match[7].match(/\[([^\]]+)\]\(([^)]+)\)/);
-            if (innerLink) {
-                const label = innerLink[1];
-                const url = innerLink[2];
-                const isInternal = url.startsWith("/");
-                parts.push(
-                    isInternal ? (
-                        <Link
-                            key={`bold-link-${lineIdx}-${keyCounter++}`}
-                            href={url}
-                            className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                        >
-                            {label}
-                        </Link>
-                    ) : (
-                        <a
-                            key={`bold-ext-${lineIdx}-${keyCounter++}`}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-0.5 text-teal-800 font-bold underline decoration-teal-400 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-1.5 py-0.5 rounded transition-colors text-xs"
-                        >
-                            {label}
-                        </a>
-                    )
-                );
-            } else {
-                parts.push(
-                    <strong key={`bold-${lineIdx}-${keyCounter++}`} className="font-semibold text-gray-900">
-                        {match[7]}
-                    </strong>
-                );
-            }
+        const url = match[2] || match[4] || match[6];
+        const label = match[1] || match[3] || match[5];
+        if (url) {
+            parts.push(/^\/(?:saved|services|my-trips|treks|destinations|blogs|products|listings|map|contact|ferry|terms|orders|bookings|trip-planner)(?:\/[\w%-]+)?$/.test(url)
+                ? <Link key={keyCounter++} href={url} className="font-semibold underline text-teal-800">{label}</Link>
+                : /^https:\/\/(?:maharashtratourism\.gov\.in|indiahikes\.com|sindhudurg\.nic\.in|en\.wikipedia\.org)\/[\w%/-]+$/.test(url)
+                    ? <a key={keyCounter++} href={url} target="_blank" rel="noopener noreferrer" className="font-semibold underline text-teal-800">{label}</a>
+                    : label);
+        } else if (match[7]) {
+            parts.push(<strong key={keyCounter++}>{match[7]}</strong>);
         }
         // Branch 5: *italic*
         else if (match[8]) {
@@ -598,30 +339,106 @@ function renderFormattedContent(content: string | undefined | null, isUser: bool
 }
 
 export default function AIChatWidget() {
+    const { user } = useAuth();
+    return <Chat key={user?.uid || "guest"} user={user} />;
+}
+
+function Chat({user}: {user: ReturnType<typeof useAuth>["user"]}) {
+    const {items:favourites}=useSaved();
     const rawPathname = usePathname();
     const pathname = rawPathname || "";
     const [isOpen, setIsOpen] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
     const [isLoading, setIsLoading] = useState(false);
-    const [hasGreeted, setHasGreeted] = useState(false);
     const [activeItinerary, setActiveItinerary] = useState<ItineraryData | null>(null);
+    const [revision,revise]=useState<ItineraryData|null>(null);
+    const [nearby,locate]=useState("");
+    useEffect(()=>{
+        const adjust=(event:Event)=>{
+            revise((event as CustomEvent<ItineraryData>).detail);
+            setIsOpen(true);
+        };
+        window.addEventListener("vk-adjust",adjust);
+        return ()=>window.removeEventListener("vk-adjust",adjust);
+    },[]);
+    async function useLocation(){
+        if(!navigator.geolocation){setNotice("Location unavailable. Type the place name instead.");return}
+        setNotice("Finding the nearest mapped place…");
+        navigator.geolocation.getCurrentPosition(async ({coords})=>{
+            const {localPlaces}=await import("@/lib/tripPlaces");
+            const distance=(p:typeof localPlaces[number])=>Math.hypot(p.lat-coords.latitude,(p.lng-coords.longitude)*Math.cos(coords.latitude*Math.PI/180))*111;
+            const closest=[...localPlaces].sort((a,b)=>distance(a)-distance(b))[0];
+            if(!closest || distance(closest)>30){setNotice("No mapped place close by. Type your town instead.");return}
+            locate(closest.id);setNotice("");setInput(current=>"Near "+closest.name+", "+current.slice(0,1100));
+            inputRef.current?.focus();
+        },()=>setNotice("Location unavailable. Type your town instead."),{timeout:8000});
+    }
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    const { context, suggestions, greeting } = getPageContext(pathname);
+    const { greeting, suggestions } = getPageContext(pathname);
+    const [ready, setReady] = useState(!user);
+    const [notice, setNotice] = useState("");
+    const loaded = useRef(false);
+    const opener = useRef<HTMLButtonElement | null>(null);
+    const authHeaders = async (): Promise<Record<string,string>> =>
+        user ? {Authorization: "Bearer " + await user.getIdToken()} : {};
 
     useEffect(() => {
-        if (isOpen && !hasGreeted) {
-            setMessages([{ role: "assistant", content: greeting }]);
-            setHasGreeted(true);
-        }
-    }, [isOpen, hasGreeted, greeting]);
+        if (!isOpen || loaded.current) return;
+        loaded.current = true;
+        setMessages([{role:"assistant", content:greeting}]);
+        if (user) void (async () => {
+            try {
+                const result = await fetch("/api/ai/trip-planner", {headers:await authHeaders(),cache:"no-store"});
+                if (!result.ok) throw Error();
+                const saved = await result.json();
+                if (saved.messages?.length) setMessages(saved.messages);
+            } catch { setNotice("Couldn’t load earlier messages."); }
+            finally { setReady(true); }
+        })();
+    }, [isOpen, greeting, user]);
+
+    async function clearChat() {
+        if (!window.confirm("Clear this conversation and its saved itineraries?")) return;
+        setReady(false);
+        try {
+            if (user && !(await fetch("/api/ai/trip-planner",{method:"DELETE",headers:await authHeaders()})).ok)
+                throw Error();
+            setMessages([{role:"assistant",content:greeting}]);
+            revise(null);locate("");
+            setNotice("");
+        } catch { setNotice("Couldn’t clear your chat. Try again."); }
+        finally { setReady(true); }
+    }
+
+    function viewPlan(plan: ItineraryData, button: HTMLButtonElement) {
+        opener.current = button;
+        window.history.pushState({mitraPlan:true},"",window.location.href);
+        setActiveItinerary(plan);
+    }
+
+    function closePlan() {
+        if (window.history.state?.mitraPlan) window.history.back();
+        else setActiveItinerary(null);
+    }
 
     useEffect(() => {
-        setHasGreeted(false);
-        setMessages([]);
-    }, [pathname]);
+        if (!activeItinerary) return;
+        const restore = () => {
+            setActiveItinerary(null);
+            setIsOpen(true);
+            opener.current?.focus({preventScroll:true});
+        };
+        const escape = (event: KeyboardEvent) => { if (event.key==="Escape") closePlan(); };
+        window.addEventListener("popstate",restore);
+        window.addEventListener("keydown",escape);
+        return () => {
+            window.removeEventListener("popstate",restore);
+            window.removeEventListener("keydown",escape);
+        };
+    },[activeItinerary]);
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -633,8 +450,10 @@ export default function AIChatWidget() {
         }
     }, [isOpen]);
 
+    const latest = messages[messages.length-1];
+    const conversation = [...messages].reverse().find(m=>m.conversation)?.conversation;
     const sendMessage = async (text: string) => {
-        if (!text.trim() || isLoading) return;
+        if (!text.trim() || !ready || isLoading) return;
 
         const userMessage: Message = { role: "user", content: text };
         const updatedMessages = [...messages, userMessage];
@@ -643,40 +462,28 @@ export default function AIChatWidget() {
         setIsLoading(true);
 
         try {
+            const prefs=readPrefs(user?.uid);
             const res = await fetch("/api/ai/trip-planner", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {"Content-Type":"application/json", ...await authHeaders()},
                 body: JSON.stringify({
-                    messages: updatedMessages,
-                    pageContext: context,
-                    pathname: pathname,
+                    messages: updatedMessages.filter(m=>!m.login).slice(-6).map(m=>({
+                        role:m.role, content:(m.content+(m.itinerary ? " "+m.itinerary.title+" "+m.itinerary.days.map(d=>d.title).join(", "):"")).slice(0,1400)
+                    })),
+                    pathname, conversation:revision?undefined:conversation,
+                    revision:revision?.days.map(d=>d.stops.map(s=>s.place.slice(0,100))),
+                    near:nearby||undefined, language:prefs.language,
+                    interest:prefs.personalise?prefs.interest:"",
+                    favourites:prefs.personalise?favourites.filter(f=>f.kind!=="products").slice(0,6).map(f=>f.name):[],
                 }),
             });
-
             const data = await res.json();
-
-            if (data.message !== undefined) {
-                const assistantMessage: Message = {
-                    role: "assistant",
-                    content: data.message || "Here's your Konkan plan! 🌊",
-                    itinerary: data.itinerary ?? undefined,
-                };
-                setMessages((prev) => [...prev, assistantMessage]);
-
-                if (data.itinerary) {
-                    setTimeout(() => setActiveItinerary(data.itinerary), 300);
-                }
-            } else if (data.error) {
-                setMessages((prev) => [
-                    ...prev,
-                    {
-                        role: "assistant",
-                        content: "🌊 Kokan Mitra is taking a quick breather due to high demand. Please tap send again in a moment, or connect directly on WhatsApp (+91 84325 87706) for instant assistance!",
-                    },
-                ]);
-            } else {
-                throw new Error("No response");
-            }
+            if (!data.message) throw Error();
+            if(data.itinerary)revise(null);
+            if(res.ok)locate("");
+            setMessages(prev=>[...prev,{role:"assistant",content:data.message,login:data.login,itinerary:data.itinerary,
+                choices:data.choices,conversation:data.conversation,card:data.card}]);
+            if (user && data.saved === false) setNotice("This reply couldn’t be saved.");
         } catch {
             setMessages((prev) => [
                 ...prev,
@@ -712,7 +519,7 @@ export default function AIChatWidget() {
             {activeItinerary && (
                 <ItineraryModal
                     data={activeItinerary}
-                    onClose={() => setActiveItinerary(null)}
+                    onClose={closePlan}
                 />
             )}
 
@@ -720,7 +527,7 @@ export default function AIChatWidget() {
             {isOpen && (
                 <div
                     className="fixed bottom-24 right-4 z-50 w-[360px] sm:w-[400px] flex flex-col bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden"
-                    style={{ height: "520px" }}
+                    style={{ height: "520px", maxHeight:"calc(100dvh - 7rem)", maxWidth:"calc(100vw - 2rem)" }}
                 >
                     {/* Header */}
                     <div className="bg-gradient-to-r from-teal-600 to-teal-500 px-4 py-3 flex items-center justify-between flex-shrink-0">
@@ -731,7 +538,8 @@ export default function AIChatWidget() {
                                 <p className="text-teal-100 text-xs">Your local travel concierge</p>
                             </div>
                         </div>
-                        <button
+                        {messages.length>1 && <button className="ml-auto text-white text-xs p-2" disabled={!ready || isLoading} onClick={clearChat}>Clear</button>}
+                        <button aria-label="Close chat"
                             onClick={() => setIsOpen(false)}
                             className="text-white hover:text-teal-200 transition-colors p-1"
                         >
@@ -745,7 +553,7 @@ export default function AIChatWidget() {
                     <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-gray-50">
                         {messages.map((msg, i) => {
                             const mentionedEntities = msg.role === "assistant" && !msg.itinerary
-                                ? extractMentionedEntitiesFromText(msg.content)
+                                ? extractMentionedEntitiesFromText(msg.content,msg.card)
                                 : [];
 
                             return (
@@ -763,20 +571,14 @@ export default function AIChatWidget() {
                                             {renderFormattedContent(msg.content, msg.role === "user")}
                                         </div>
 
-                                        {/* Rich Destination/Trek Hero Card & Timeline for Itineraries */}
                                         {msg.itinerary && (
-                                            <div className="space-y-2 w-full animate-fadeIn">
-                                                <VisualCardItem
-                                                    card={getEntityForItinerary(msg.itinerary)}
-                                                    itinerary={msg.itinerary}
-                                                    onOpenItinerary={() => setActiveItinerary(msg.itinerary!)}
-                                                />
-                                                <VisualStopCards
-                                                    itinerary={msg.itinerary}
-                                                    onOpenItinerary={() => setActiveItinerary(msg.itinerary!)}
-                                                />
-                                            </div>
+                                            <button className="self-start bg-teal-700 text-white px-4 py-3 rounded-full font-semibold text-sm"
+                                                onClick={event=>viewPlan(msg.itinerary!,event.currentTarget)}>
+                                                View itinerary →
+                                            </button>
                                         )}
+                                        {msg.login && <Link className="text-teal-800 font-semibold underline py-2" onClick={()=>setIsOpen(false)}
+                                            href={"/login?redirect="+encodeURIComponent(pathname)}>Sign in to continue</Link>}
 
                                         {/* Auto-detected Destination or Trek Cards in Conversational Text */}
                                         {mentionedEntities.length > 0 && (
@@ -806,11 +608,23 @@ export default function AIChatWidget() {
                                 </div>
                             </div>
                         )}
+                        {notice && <p role="status" className="text-sm text-gray-700">{notice}</p>}
                         <div ref={messagesEndRef} />
                     </div>
 
                     {/* Suggestion Chips */}
-                    {messages.length <= 1 && (
+                    {!revision && ready && !isLoading && latest?.choices && (
+                        <div className="px-3 py-2 bg-gray-50 border-t flex flex-wrap gap-2 shrink-0">
+                            {latest.choices.map(choice=>
+                                <button key={choice} type="button" onClick={()=>sendMessage(choice)}
+                                    className="rounded-full px-3 py-2 border border-teal-300 text-sm text-teal-800 bg-white hover:bg-teal-50">
+                                    {choice}
+                                </button>)}
+                            <button type="button" className="px-2 py-2 text-sm text-teal-800 underline"
+                                onClick={()=>inputRef.current?.focus()}>Type my own</button>
+                        </div>
+                    )}
+                    {!revision && ready && messages.length <= 1 && (
                         <div className="px-3 py-2 bg-gray-50 border-t border-gray-100 flex gap-2 overflow-x-auto flex-shrink-0">
                             {suggestions.map((s, i) => (
                                 <button
@@ -824,21 +638,25 @@ export default function AIChatWidget() {
                         </div>
                     )}
 
-                    {/* Input */}
+                    {(revision || nearby) && <div className="flex justify-between p-2 gap-2 bg-teal-50 text-xs">
+                        <span>{revision?"Adjusting "+revision.title:"Use nearby area and forecast for next reply"}</span>
+                        <button className="underline" onClick={()=>{revise(null);locate("");setInput("")}}>Cancel</button>
+                    </div>}
                     <div className="px-3 py-3 bg-white border-t border-gray-100 flex gap-2 items-center flex-shrink-0">
+                        <button type="button" className="p-2 text-teal-800" onClick={useLocation} aria-label="Use approximate area for next reply" title="Use nearby area"><MapPin size={17}/></button>
                         <input
                             ref={inputRef}
-                            type="text"
+                            type="text" maxLength={1400} aria-label="Ask Kokan Mitra"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            placeholder="Ask anything about Konkan..."
-                            className="flex-1 text-sm border border-gray-200 rounded-full px-4 py-2 focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 bg-gray-50"
-                            disabled={isLoading}
+                            placeholder={revision?"What should change?":"Ask about Konkan…"}
+                            className="min-w-0 flex-1 text-sm border border-gray-200 rounded-full px-4 py-2 focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 bg-gray-50"
+                            disabled={!ready || isLoading}
                         />
                         <button
                             onClick={() => sendMessage(input)}
-                            disabled={!input.trim() || isLoading}
+                            aria-label="Send message" disabled={!ready || !input.trim() || isLoading}
                             className="bg-teal-600 hover:bg-teal-700 disabled:bg-gray-300 text-white rounded-full p-2.5 transition-colors flex-shrink-0"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -852,7 +670,10 @@ export default function AIChatWidget() {
             {/* Floating Bubble */}
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 w-14 h-14 bg-gradient-to-br from-teal-500 to-teal-700 rounded-full shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-200 flex items-center justify-center cursor-pointer"
+                aria-label={isOpen?"Close Kokan Mitra":"Open Kokan Mitra"}
+                className={`fixed z-40 bg-gradient-to-br from-teal-500 to-teal-700 rounded-full shadow-lg hover:shadow-xl hover:scale-110 transition-all duration-200 flex items-center justify-center cursor-pointer ${pathname==="/map" && !isOpen
+                    ? "right-3 top-[70px] h-10 w-10 md:top-auto md:bottom-6 md:right-6 md:w-14 md:h-14"
+                    : "bottom-20 right-4 sm:bottom-6 sm:right-6 w-14 h-14"}`}
             >
                 {isOpen ? (
                     <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -1,4 +1,5 @@
 "use client";
+import {useSaveButton} from "@/components/SavedPlaces";
 
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
@@ -39,7 +40,7 @@ export default function ProductHeroCarousel({
 }: Props) {
   const router = useRouter();
   const [current, setCurrent] = useState(0);
-  const [isWishlist, setIsWishlist] = useState(false);
+  const {saved:isWishlist,button:saveButton}=useSaveButton({kind:"products",slug,name,region:region||"",image:images?.[0]||""});
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const touchStartX = useRef<number | null>(null);
 
@@ -64,45 +65,6 @@ export default function ProductHeroCarousel({
       url.includes("images.unsplash.com") ||
       url.includes("drive.google.com")
     );
-  };
-
-  // Restore wishlist state from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`visitkokan_wishlist_${slug}`);
-      if (saved === "true") setIsWishlist(true);
-    } catch {}
-  }, [slug]);
-
-  const toggleWishlist = () => {
-    const nextState = !isWishlist;
-    setIsWishlist(nextState);
-    try {
-      localStorage.setItem(`visitkokan_wishlist_${slug}`, nextState ? "true" : "false");
-    } catch {}
-
-    if (nextState) {
-      toast.success("Saved to your Wishlist! ❤️", {
-        icon: "❤️",
-        style: {
-          borderRadius: "9999px",
-          background: "#122617",
-          color: "#fff",
-          fontSize: "13px",
-          fontWeight: 600,
-        },
-      });
-    } else {
-      toast("Removed from Wishlist", {
-        icon: "ℹ️",
-        style: {
-          borderRadius: "9999px",
-          background: "#2a3a2d",
-          color: "#fff",
-          fontSize: "13px",
-        },
-      });
-    }
   };
 
   const handleShare = async () => {
@@ -238,9 +200,8 @@ export default function ProductHeroCarousel({
         <div className="flex items-center gap-2">
           {/* Wishlist Button */}
           <button
-            onClick={toggleWishlist}
+        {...saveButton}
             className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md text-white border border-white/20 flex items-center justify-center hover:bg-black/60 active:scale-95 transition-all shadow-md"
-            aria-label="Add to Wishlist"
           >
             <Heart
               size={18}

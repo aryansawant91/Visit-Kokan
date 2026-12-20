@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import {useTripTools} from "./TripTools";
 import {
   Sparkles,
   MapPin,
@@ -355,45 +356,7 @@ export default function ItineraryModal({
   const [activeDay, setActiveDay] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  const getFormattedItineraryText = () => {
-    let text = `🌊 *${data.title}*\n${data.subtitle ? `📍 _${data.subtitle}_\n` : ""}`;
-    if (data.totalBudget) text += `💰 *Est. Budget:* ${data.totalBudget}\n`;
-
-    if (data.transportSummary) {
-      const t = data.transportSummary;
-      text += `\n${t.type === "train" ? "🚂" : t.type === "ferry" ? "⛴️" : "🚗"} *Transport:* ${
-        t.name || t.type
-      } ${t.number ? `(#${t.number})` : ""}\n`;
-      text += `   ${t.from} (${t.departs || "--"}) ➔ ${t.to} (${t.arrives || "--"})\n`;
-      if (t.cost) text += `   Fare: ${t.cost}\n`;
-    }
-
-    text += `\n━━━━━━━━━━━━━━━━━━━━\n`;
-
-    data.days.forEach((d) => {
-      text += `\n📅 *Day ${d.day} — ${d.title}*\n`;
-      d.stops.forEach((s) => {
-        text += `• ${s.time ? `*${s.time}* ` : ""}${s.place}${s.cost ? ` (💰 ${s.cost})` : ""}\n`;
-        if (s.description) text += `  ${s.description}\n`;
-      });
-    });
-
-    if (data.tips && data.tips.length > 0) {
-      text += `\n💡 *Local Konkan Tips:*\n`;
-      data.tips.forEach((tip) => {
-        text += `• ${tip}\n`;
-      });
-    }
-
-    text += `\n🌴 Planned via Visit Kokan · https://visitkokan.in`;
-    return text;
-  };
-
-  const handleWhatsAppShare = () => {
-    const text = getFormattedItineraryText();
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank");
-  };
+  const {panel,text:getFormattedItineraryText,share:handleWhatsAppShare}=useTripTools(data,activeDay);
 
   const handleCopyPlan = () => {
     const text = getFormattedItineraryText();
@@ -430,7 +393,7 @@ export default function ItineraryModal({
       : null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="Itinerary" className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
       {/* ── Frosted Backdrop ── */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-md transition-opacity"
@@ -446,10 +409,7 @@ export default function ItineraryModal({
         <div className="bg-gradient-to-br from-[#102818] via-[#1a4227] to-[#122e1b] text-white p-5 sm:p-6 rounded-b-[28px] shadow-md relative">
           {/* Eyebrow & Close Button */}
           <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#B7895A]">
-              <Sparkles size={12} className="text-[#B7895A]" />
-              <span>Visit Kokan Concierge Itinerary</span>
-            </div>
+            <button type="button" autoFocus onClick={onClose} className="text-white text-sm font-semibold py-2 pr-3">← Back to chat</button>
 
             <button
               onClick={onClose}
@@ -481,21 +441,12 @@ export default function ItineraryModal({
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-emerald-200 text-xs font-bold">
               <Calendar size={12} />
               <span>
-                {data.days.length} {data.days.length === 1 ? "Day Trip" : "Days Expedition"}
+                {data.days.length} {data.days.length === 1 ? "day" : "days"}
               </span>
             </span>
 
             {/* Header Action Pills */}
             <div className="flex items-center gap-1.5 ml-auto">
-              <button
-                onClick={handleWhatsAppShare}
-                className="px-3 py-1 bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-bold rounded-full transition-all shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer"
-                title="Share to WhatsApp"
-              >
-                <Share2 size={12} />
-                <span>WhatsApp</span>
-              </button>
-
               <button
                 onClick={handleCopyPlan}
                 className="px-2.5 py-1 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1 cursor-pointer"
@@ -524,7 +475,7 @@ export default function ItineraryModal({
                   }`}
                 >
                   Day {day.day}
-                  <span className={`ml-1.5 text-[10px] ${isActive ? "text-emerald-300" : "text-[#556e5b]"}`}>
+                  <span className={`hidden sm:inline ml-1.5 text-[10px] ${isActive ? "text-emerald-300" : "text-[#556e5b]"}`}>
                     ({day.stops.length} stops)
                   </span>
                 </button>
@@ -541,13 +492,13 @@ export default function ItineraryModal({
               className="px-3 py-1.5 rounded-xl bg-[#142607] hover:bg-[#1f3a0b] text-white text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 shrink-0 active:scale-95"
             >
               <Navigation size={12} className="text-emerald-400" />
-              <span>Full Route</span>
+              <span>Google Maps</span>
             </a>
           )}
         </div>
 
         {/* ── 3. Scrollable Itinerary Journey Timeline ── */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-2">
           {/* Day Title Banner */}
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#2D6A4F] mb-3">
             <Calendar size={13} className="text-[#2D6A4F]" />
@@ -555,7 +506,7 @@ export default function ItineraryModal({
               Day {currentDay.day}: {currentDay.title}
             </span>
           </div>
-
+          {panel}
           {/* Transport Card — Shown at top of Day 1 */}
           {activeDay === 0 && data.transportSummary && (
             <TransportCard data={data.transportSummary} />
@@ -606,7 +557,7 @@ export default function ItineraryModal({
             className="flex-1 py-2.5 px-3 bg-[#142607] hover:bg-[#1f3a0b] active:scale-[0.98] text-white font-bold text-xs sm:text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <Share2 size={14} className="text-[#25D366]" />
-            <span>Forward to WhatsApp</span>
+            <span>WhatsApp</span>
           </button>
 
           <a

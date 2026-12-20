@@ -7,6 +7,23 @@ export async function GET(req: NextRequest) {
   const all  = req.nextUrl.searchParams.get("all");
 
   try {
+    if(req.nextUrl.searchParams.get("map")==="1"){
+      const snapshot=await db.collection("treks").where("approved","==",true)
+        .select("slug","name","baseVillages","coordinates","baseVillage").limit(250).get();
+      const places=snapshot.docs.flatMap(doc=>{
+        const t=doc.data();
+        if(!/^[a-z0-9-]+$/.test(t.slug) || typeof t.name!=="string")return [];
+        const villages=Array.isArray(t.baseVillages) && t.baseVillages.length?t.baseVillages:[{name:t.baseVillage,coordinates:t.coordinates}];
+        return villages.flatMap((v:{name?:string;coordinates?:{lat:number;lng:number}},i:number)=>{
+          const coords=v?.coordinates;
+          if(!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng) ||
+             coords.lat<14 || coords.lat>23 || coords.lng<70 || coords.lng>82)return [];
+          return [{id:t.slug+(i?"~"+i:""),name:t.name,lat:coords.lat,lng:coords.lng,
+            note:v.name?"Base village · "+v.name:"Trail location",trek:true}];
+        });
+      });
+      return NextResponse.json(places,{headers:{"Cache-Control":"public, max-age=300, s-maxage=3600"}});
+    }
     if (slug) {
       const snap = await db
         .collection("treks")

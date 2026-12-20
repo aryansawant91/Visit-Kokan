@@ -7,7 +7,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const urls = await buildDynamicSitemapUrls();
   return urls.map((u) => ({
     url: u.loc,
-    lastModified: u.lastmod ? new Date(u.lastmod) : new Date(),
+    lastModified: u.lastmod ? new Date(u.lastmod) : undefined,
     changeFrequency: u.changefreq as MetadataRoute.Sitemap[number]["changeFrequency"],
     priority: Number(u.priority),
   }));

@@ -1,35 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebaseAdmin";
-import { Review, ReviewStats } from "@/types/review";
+import { adminAuth, adminDb } from "@/lib/firebaseAdmin";
+import { getClientIp, checkMemoryRateLimit } from "@/lib/rateLimit";
+import { z } from "zod";
 
-function computeStats(reviews: Review[]): ReviewStats {
-  if (reviews.length === 0) {
-    return {
-      averageRating: 0,
-      totalReviews: 0,
-      breakdown: [5, 4, 3, 2, 1].map((s) => ({ star: s, count: 0, percent: 0 })),
-    };
-  }
-
-  const total = reviews.length;
-  const sum = reviews.reduce((acc, r) => acc + (r.rating || 5), 0);
-  const avg = Math.round((sum / total) * 10) / 10;
-
-  const breakdown = [5, 4, 3, 2, 1].map((star) => {
-    const count = reviews.filter((r) => Math.round(r.rating) === star).length;
-    return {
-      star,
-      count,
-      percent: Math.round((count / total) * 100),
-    };
-  });
-
-  return {
-    averageRating: avg,
-    totalReviews: total,
-    breakdown,
-  };
-}
+const reviewInput = z.object({
+  targetType: z.enum(["destination","trek","listing","product"]).default("destination"),
+  targetId: z.string().trim().min(1).max(200),
+  targetName: z.string().max(250).optional(),
+  userName: z.string().trim().min(1).max(80).default("Traveler"),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().max(150).optional(),
+  comment: z.string().trim().min(1).max(3000),
+  tip: z.string().trim().max(240).optional(),
+  travelerType: z.enum(["Solo","Couple","Family","Friends Group","Backpacker"]).optional(),
+  visitMonth: z.string().max(30).optional(),
+});
+import { Review } from "@/types/review";
+import { computeStats } from "@/lib/reviewStats";
 
 export async function GET(req: NextRequest) {
   try {
@@ -51,12 +38,12 @@ export async function GET(req: NextRequest) {
           .where("approved", "==", true)
           .get();
 
-        dbReviews = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as any),
-        })) as Review[];
-      } catch (e) {
-        console.warn("Firestore reviews query fallback:", e);
+        dbReviews = snap.docs.map(d => {
+          const {userId, ...review} = d.data();
+          return {...review, id:d.id} as Review;
+        }).filter(r => r.targetType === targetType || (!r.targetType && targetType === "destination"));
+      } catch {
+        return NextResponse.json({error:"Reviews unavailable"}, {status:503});
       }
     }
 
@@ -82,24 +69,26 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    if (!checkMemoryRateLimit("reviews:" + getClientIp(req), 6, 60000).allowed) {
+      return NextResponse.json({error:"Please wait a minute and try again."}, {status:429});
+    }
+    const input = reviewInput.safeParse(await req.json().catch(() => null));
+    if (!input.success) return NextResponse.json({error:"Check the review details and try again."}, {status:400});
+    const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    const author = token ? await adminAuth.verifyIdToken(token).catch(() => null) : null;
+    if (token && !author) return NextResponse.json({error:"Sign in again to post your review."}, {status:401});
     const {
       targetType,
       targetId,
       targetName,
-      userId,
+      tip,
       userName,
-      userAvatar,
       rating,
       title,
       comment,
       travelerType,
       visitMonth,
-    } = body;
-
-    if (!targetId || !comment || !rating) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
+    } = input.data;
 
     const now = new Date().toISOString();
 
@@ -107,26 +96,21 @@ export async function POST(req: NextRequest) {
       targetType: targetType || "destination",
       targetId,
       targetName: targetName || targetId,
-      userId: userId || "guest-user",
+      userId: author?.uid || "guest-user",
       userName: userName || "Traveler",
-      userAvatar: userAvatar || "",
+      tip: tip || "",
       rating: Math.max(1, Math.min(5, Number(rating))),
       title: title?.trim() || "",
       comment: comment.trim(),
       travelerType: travelerType || "Family",
       visitMonth: visitMonth || "Current Season",
-      verifiedBooking: Boolean(userId),
+      verifiedBooking: false,
       helpfulCount: 0,
       createdAt: now,
       approved: true, // Auto-approved or moderation flag
     };
 
-    let savedId = `rev-${Date.now()}`;
-
-    if (adminDb) {
-      const docRef = await adminDb.collection("reviews").add(newReview);
-      savedId = docRef.id;
-    }
+    const {id: savedId} = await adminDb.collection("reviews").add(newReview);
 
     return NextResponse.json({
       success: true,
@@ -137,7 +121,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error("POST /api/reviews error:", err);
-    return NextResponse.json({ error: err.message || "Failed to create review" }, { status: 500 });
+    return NextResponse.json({ error: "Could not save your review. Please try again." }, { status: 500 });
   }
 }
 

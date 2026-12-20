@@ -44,9 +44,10 @@ export default function ReviewForm({
     profile?.displayName || user?.displayName || ""
   );
   const [travelerType, setTravelerType] = useState<Review["travelerType"]>("Family");
-  const [visitMonth, setVisitMonth] = useState<string>("October");
+  const [visitMonth, setVisitMonth] = useState<string>(() => new Date().toLocaleString("en-IN", { month: "long", timeZone: "Asia/Kolkata" }));
   const [title, setTitle] = useState<string>("");
   const [comment, setComment] = useState<string>("");
+  const [tip, setTip] = useState("");
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
@@ -69,12 +70,12 @@ export default function ReviewForm({
     try {
       const res = await fetch("/api/reviews", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(user ? {Authorization: "Bearer " + await user.getIdToken()} : {}) },
         body: JSON.stringify({
           targetType,
           targetId,
           targetName,
-          userId: user?.uid || null,
+          tip: tip.trim(),
           userName: userName.trim(),
           rating,
           title: title.trim(),
@@ -196,6 +197,7 @@ export default function ReviewForm({
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
               placeholder="e.g. Ramesh Sawant"
+              maxLength={80}
               className="w-full px-3 py-2 text-xs rounded-xl border border-[#cadbc7] bg-[#fbfdfa] text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 font-medium"
               required
             />
@@ -230,6 +232,7 @@ export default function ReviewForm({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Breathtaking sea views & amazing local Malvani thali!"
+            maxLength={150}
             className="w-full px-3 py-2 text-xs rounded-xl border border-[#cadbc7] bg-[#fbfdfa] text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 font-medium"
           />
         </div>
@@ -243,13 +246,20 @@ export default function ReviewForm({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             rows={3}
+            maxLength={3000}
             placeholder="Share helpful tips for other travelers: Best time for sunset, food to try, road condition, what to carry..."
             className="w-full px-3 py-2 text-xs rounded-xl border border-[#cadbc7] bg-[#fbfdfa] text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 leading-relaxed font-medium resize-none"
             required
           />
         </div>
 
-        {/* Submit Button */}
+        <label className="block text-xs font-semibold text-[#204e3a]">
+          One tip for the next visitor (optional)
+          <textarea value={tip} onChange={e => setTip(e.target.value)} maxLength={240} rows={2}
+            placeholder={targetType === "trek" ? "What helped you find the trailhead?" : "What do you wish you knew before visiting?"}
+            className="block w-full mt-2 px-3 py-2 font-normal rounded-xl border border-[#cadbc7] bg-[#fbfdfa]" />
+          <span className="text-[#526b58] font-normal">Public tip · Leave out contact details.</span>
+        </label>
         <div className="flex items-center justify-end gap-2 pt-2">
           {onClose && (
             <button

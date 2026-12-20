@@ -1,4 +1,5 @@
 "use client";
+import {useSaveButton} from "@/components/SavedPlaces";
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import Image from "next/image";
@@ -41,7 +42,7 @@ export default function TrekHeroCarousel({
   const isBookable = isBookableProp || slug === "torna-fort-trek";
   const router = useRouter();
   const [current, setCurrent] = useState(0);
-  const [isFavorite, setIsFavorite] = useState(false);
+  const {saved:isFavorite,button:saveButton}=useSaveButton({kind:"treks",slug,name,region:region||"",image:images?.[0]||""});
   const [copied, setCopied] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const touchStartX = useRef<number | null>(null);
@@ -55,50 +56,6 @@ export default function TrekHeroCarousel({
     (img): img is string => typeof img === "string" && img.trim().length > 0 && !img.includes("undefined")
   );
   const displayImages = validImages.length > 0 ? validImages : fallbackImages;
-
-  // Restore favorite state from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`visitkokan_fav_trek_${slug}`);
-      if (saved === "true") {
-        setIsFavorite(true);
-      }
-    } catch {
-      // localStorage may be disabled in private mode
-    }
-  }, [slug]);
-
-  const toggleFavorite = () => {
-    const nextState = !isFavorite;
-    setIsFavorite(nextState);
-    try {
-      localStorage.setItem(`visitkokan_fav_trek_${slug}`, nextState ? "true" : "false");
-    } catch {
-      // ignore
-    }
-    if (nextState) {
-      toast.success("Saved trek to your favorites! ⭐", {
-        icon: "⭐",
-        style: {
-          borderRadius: "9999px",
-          background: "#122617",
-          color: "#fff",
-          fontSize: "13px",
-          fontWeight: 600,
-        },
-      });
-    } else {
-      toast("Removed from favorites", {
-        icon: "ℹ️",
-        style: {
-          borderRadius: "9999px",
-          background: "#2a3a2d",
-          color: "#fff",
-          fontSize: "13px",
-        },
-      });
-    }
-  };
 
   const handleShare = async () => {
     const shareData = {
@@ -318,8 +275,7 @@ export default function TrekHeroCarousel({
       {/* ── Floating Action Button (Star FAB) ── */}
       {/* Overlaps the bottom-right curve between the photo and the mint canvas */}
       <button
-        onClick={toggleFavorite}
-        aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+        {...saveButton}
         className="absolute -bottom-7 right-5 sm:right-6 z-30 w-14 h-14 rounded-full bg-[#101912] text-white flex items-center justify-center shadow-xl shadow-black/35 hover:scale-105 active:scale-95 transition-transform duration-200 cursor-pointer border border-white/10"
       >
         <Star

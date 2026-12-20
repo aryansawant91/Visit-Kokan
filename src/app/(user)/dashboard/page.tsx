@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {useSaved} from "@/components/SavedPlaces";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import {
@@ -21,7 +22,7 @@ interface OrderSummary {
 export default function DashboardPage() {
   const { profile } = useAuth();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [wishlistCount, setWishlistCount] = useState(0);
+  const wishlistCount=useSaved().items.length;
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -35,17 +36,6 @@ export default function DashboardPage() {
         setOrders(Array.isArray(ordersData) ? ordersData : []);
       } catch {
         setOrders([]);
-      }
-
-      // Wishlist — safely degrades to 0 if this endpoint doesn't exist yet
-      try {
-        const wishlistRes = await fetch(`/api/wishlist?userId=${profile.uid}`);
-        if (wishlistRes.ok) {
-          const wishlistData = await wishlistRes.json();
-          setWishlistCount(Array.isArray(wishlistData) ? wishlistData.length : 0);
-        }
-      } catch {
-        setWishlistCount(0);
       }
 
       setLoading(false);
@@ -62,10 +52,12 @@ export default function DashboardPage() {
     { label: "Bookings", value: String(trekOrders.length), icon: ShoppingBag, color: "bg-blue-50 text-blue-500", href: "/orders" },
     { label: "Orders", value: String(productOrders.length), icon: Package, color: "bg-purple-50 text-purple-500", href: "/orders" },
     { label: "Wishlist", value: String(wishlistCount), icon: Heart, color: "bg-red-50 text-red-500", href: "/wishlist" },
-    { label: "Trips Planned", value: String(confirmedTreks.length), icon: MapPin, color: "bg-kokan-green/10 text-kokan-green", href: "/orders" },
+    { label: "Confirmed treks", value: String(confirmedTreks.length), icon: MapPin, color: "bg-kokan-green/10 text-kokan-green", href: "/orders" },
   ];
 
   const quickLinks = [
+    { href: "/my-trips", label: "My trips & passport", emoji: "🧭" },
+    { href: "/services", label: "Local services", emoji: "📍" },
     { href: "/destinations", label: "Explore Destinations", emoji: "🏖️" },
     { href: "/treks", label: "Book a Trek", emoji: "🧗" },
     { href: "/listings", label: "Find Homestays", emoji: "🏡" },

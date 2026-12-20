@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 
 const PUBLIC_PATHS = [
   '/',
+  '/saved',
+  '/my-trips', '/services', '/travel.webmanifest', '/travel-sw.js', '/offline.html', '/offline.js',
   '/login',
   '/register',
   '/forgot-password',
@@ -11,6 +13,8 @@ const PUBLIC_PATHS = [
   '/listings',
   '/products',
   '/blogs',
+  '/robots.txt',
+  '/sitemap.xml',
   '/treks',
   '/search',
   '/cart',

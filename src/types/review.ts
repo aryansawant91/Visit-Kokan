@@ -9,6 +9,7 @@ export interface Review {
   rating: number; // 1 to 5
   title?: string;
   comment: string;
+  tip?: string;
   travelerType?: "Solo" | "Couple" | "Family" | "Friends Group" | "Backpacker";
   visitMonth?: string;
   verifiedBooking?: boolean;

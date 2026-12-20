@@ -3,6 +3,8 @@
 import CartIcon from "@/components/cart/CartIcon";
 
 import { useEffect, useState, useRef } from "react";
+import {Heart,LocateFixed} from "lucide-react";
+import {nearbyDistances} from "@/lib/nearby";
 import Link from "next/link";
 import Image from "next/image";
 import { Destination } from "@/types/destination";
@@ -16,12 +18,14 @@ function DestinationCard({
   page = 1,
   priority = false,
   onCardClick,
+  distance,
 }: {
   destination: Destination;
   featured?: boolean;
   page?: number;
   priority?: boolean;
   onCardClick?: () => void;
+  distance?:number;
 }) {
   const [hasError, setHasError] = useState(false);
 
@@ -70,6 +74,7 @@ function DestinationCard({
 
         {/* Bottom info */}
         <div className="absolute bottom-0 left-0 right-0 p-3">
+          {distance!==undefined && <span className="block text-white font-semibold text-xs mb-1">{distance<0.1?"Under 100 m":distance.toFixed(1)+" km"} away</span>}
           <h3 className="text-white font-bold text-sm sm:text-base leading-tight">{destination.name}</h3>
           <div className="flex items-center gap-2 mt-1">
             <div className="flex items-center gap-0.5 text-white/70 text-[11px]">
@@ -99,6 +104,31 @@ export default function DestinationsPage() {
   const [showFilterSheet, setShowFilterSheet]   = useState(false);
   const [currentPage, setCurrentPage]           = useState(1);
   const featuredScrollerRef                     = useRef<HTMLDivElement | null>(null);
+  const [distances,setDistances]=useState<Map<string,number>|null>(null);
+  const [locating,setLocating]=useState(false);
+  const [gpsError,setGpsError]=useState("");
+  const attempt=useRef(0);
+  function stopNearby(){
+    attempt.current++;setDistances(null);setLocating(false);setGpsError("");setCurrentPage(1);
+  }
+  function nearMe(){
+    if(locating || distances){stopNearby();return}
+    const id=++attempt.current;
+    setGpsError("");setLocating(true);
+    const fail=()=>{
+      if(id!==attempt.current)return;
+      setLocating(false);setGpsError("Location unavailable. Choose a district above or allow location and try again.");
+    };
+    if(!navigator.geolocation)return fail();
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(id!==attempt.current)return;
+      setDistances(nearbyDistances(coords.latitude,coords.longitude));
+      setLocating(false);setCurrentPage(1);
+    },fail,{timeout:10000,maximumAge:120000});
+  }
+  useEffect(()=>()=>{
+    attempt.current++;
+  },[]);
 
   const ITEMS_PER_PAGE = 10;
 
@@ -186,23 +216,25 @@ export default function DestinationsPage() {
     const matchSearch   = !search || d.name.toLowerCase().includes(search.toLowerCase()) || d.region.toLowerCase().includes(search.toLowerCase());
     const matchCat      = selectedCategory === "all" || d.category === selectedCategory;
     const matchRegion   = selectedRegion === "all" || d.region === selectedRegion;
-    return matchSearch && matchCat && matchRegion;
+    return matchSearch && matchCat && matchRegion && (!distances || distances.has(d.slug));
   });
+  if(distances) filtered.sort((a,b)=>distances.get(a.slug)!-distances.get(b.slug)!);
 
   // Calculate live dynamic counts for categories and districts
-  const categoryCounts = destinations.reduce((acc, d) => {
+  const mapped=distances?destinations.filter(d=>distances.has(d.slug)):destinations;
+  const categoryCounts = mapped.reduce((acc, d) => {
     if (d.category) acc[d.category] = (acc[d.category] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
-  const regionCounts = destinations.reduce((acc, d) => {
+  const regionCounts = mapped.reduce((acc, d) => {
     if (d.region) acc[d.region] = (acc[d.region] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
   const featured   = filtered.filter((d) => d.featured);
   const rest       = filtered.filter((d) => !d.featured);
-  const hasFilters = selectedCategory !== "all" || selectedRegion !== "all" || !!search;
+  const hasFilters = !!distances || selectedCategory !== "all" || selectedRegion !== "all" || !!search;
   const activeCount = [selectedCategory !== "all", selectedRegion !== "all"].filter(Boolean).length;
 
   // Include all filtered destinations in pagination so the full catalog is browsable
@@ -228,6 +260,7 @@ export default function DestinationsPage() {
   };
 
   const clearFilters = () => {
+    stopNearby();
     setSearch("");
     setSelectedCategory("all");
     setSelectedRegion("all");
@@ -338,9 +371,13 @@ export default function DestinationsPage() {
             >
               <span>All</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedCategory === "all" ? "bg-kokan-green/10 text-kokan-green" : "bg-white/20 text-white"}`}>
-                {destinations.length}
+                {mapped.length}
               </span>
             </button>
+            <button type="button" onClick={nearMe} aria-pressed={!!distances} className={`flex-shrink-0 flex items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-semibold ${distances?"bg-white text-kokan-green":"bg-white/15 text-white hover:bg-white/25"}`}>
+              <LocateFixed size={15}/>{locating?"Cancel locating":"Near me"}
+            </button>
+            <Link href="/saved" className="flex-shrink-0 flex items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-semibold bg-white/15 text-white hover:bg-white/25"><Heart size={14}/> Saved</Link>
             {DESTINATION_CATEGORIES.map((c) => {
               const count = categoryCounts[c.value] || 0;
               return (
@@ -381,7 +418,7 @@ export default function DestinationsPage() {
                   : "text-white/80 hover:text-white hover:bg-white/10"
               }`}
             >
-              All Regions ({destinations.length})
+              All Regions ({mapped.length})
             </button>
             {DESTINATION_REGIONS.map((r) => {
               const count = regionCounts[r] || 0;
@@ -407,6 +444,11 @@ export default function DestinationsPage() {
         </div>
       </div>
 
+      <div role="status" className="max-w-7xl mx-auto px-3 text-sm text-kokan-earth">
+        {locating && <p className="py-3">Finding nearby places… Your location stays on this device.</p>}
+        {gpsError && <p className="py-3">{gpsError}</p>}
+        {distances && <p className="pt-3">Nearest mapped places first · Straight-line distances</p>}
+      </div>
       {/* ── Hero banner (below navbar, above content) ── */}
       {!hasFilters && (
         <div className="relative h-40 sm:h-56 overflow-hidden">
@@ -433,6 +475,7 @@ export default function DestinationsPage() {
       {/* ── Active filter chips ── */}
       {hasFilters && (
         <div className="max-w-7xl mx-auto px-3 pt-3 flex flex-wrap gap-2">
+          {distances && <button className="inline-flex gap-1 items-center text-xs rounded-full bg-kokan-green px-3 py-2 text-white" onClick={stopNearby} aria-label="Remove Near me filter">Near me <X size={13}/></button>}
           {selectedCategory !== "all" && (
             <span className="flex items-center gap-1 bg-kokan-earth/10 text-kokan-earth text-xs font-medium px-2.5 py-1 rounded-full border border-kokan-earth/20">
               {DESTINATION_CATEGORIES.find(c => c.value === selectedCategory)?.emoji}{" "}
@@ -523,6 +566,7 @@ export default function DestinationsPage() {
                   <DestinationCard
                     destination={d}
                     page={currentPage}
+                    distance={distances?.get(d.slug)}
                     priority={i < 2}
                     onCardClick={() => saveNavState(currentPage)}
                   />
@@ -600,7 +644,7 @@ export default function DestinationsPage() {
                     }}
                     className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${selectedRegion === "all" ? "bg-kokan-earth text-white" : "bg-gray-100 text-gray-600"}`}
                   >
-                    All Regions ({destinations.length})
+                    All Regions ({mapped.length})
                   </button>
                   {DESTINATION_REGIONS.map((r) => (
                     <button

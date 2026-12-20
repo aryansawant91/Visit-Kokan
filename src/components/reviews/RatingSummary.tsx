@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Star, ShieldCheck, Sparkles, MessageSquarePlus } from "lucide-react";
+import { Star, Sparkles, MessageSquarePlus } from "lucide-react";
 import { ReviewStats } from "@/types/review";
 
 interface Props {
@@ -18,11 +18,11 @@ export default function RatingSummary({ stats, onWriteReview, title = "Traveler 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 border-b border-[#e2ede0]">
         <div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold tracking-wide uppercase mb-1.5 border border-emerald-200">
-            <Sparkles size={11} className="text-emerald-600" /> Verified Traveler Community
+            <Sparkles size={11} className="text-emerald-600" /> Traveller community
           </div>
           <h3 className="text-lg sm:text-xl font-black text-[#102416] tracking-tight">{title}</h3>
           <p className="text-xs text-[#526b58] mt-0.5">
-            Real experiences from travelers who visited this place
+            Share your experience and a tip for the next visitor.
           </p>
         </div>
 
@@ -36,7 +36,7 @@ export default function RatingSummary({ stats, onWriteReview, title = "Traveler 
       </div>
 
       {/* Main Score & Distribution */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5 items-center">
+      {totalReviews > 0 && <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5 items-center">
         {/* Left Column: Big Score */}
         <div className="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-2xl bg-[#f7faf6] border border-[#e2ede0]">
           <span className="text-4xl sm:text-5xl font-black text-[#102416] tracking-tight">
@@ -58,10 +58,6 @@ export default function RatingSummary({ stats, onWriteReview, title = "Traveler 
           <p className="text-xs font-semibold text-[#526b58]">
             Based on <strong>{totalReviews}</strong> {totalReviews === 1 ? "review" : "traveler ratings"}
           </p>
-          <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-bold mt-2">
-            <ShieldCheck size={13} />
-            <span>100% Verified Feedback</span>
-          </div>
         </div>
 
         {/* Right Column: Star Bars */}
@@ -83,7 +79,7 @@ export default function RatingSummary({ stats, onWriteReview, title = "Traveler 
             </div>
           ))}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import {SavedLink} from "@/components/SavedPlaces";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -112,6 +113,7 @@ export default function HomeTopBar() {
                   >
                     <LayoutDashboard className="w-4 h-4" /> Dashboard
                   </Link>
+                  <SavedLink onClick={()=>setProfileOpen(false)}/>
                   {role !== "vendor" && (
                     <Link
                       href="/vendor/register"

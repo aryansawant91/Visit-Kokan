@@ -188,6 +188,7 @@ export async function generateMetadata({ params }: { params: any }): Promise<Met
   if (!trek) return { title: "Trek Not Found" };
   return {
     title: `${trek.name} Trek Expedition`,
+    alternates: { canonical: "/treks/" + encodeURIComponent(trek.slug || slug) },
     description: trek.description || `Explore ${trek.name} trek in ${trek.region}, Maharashtra.`,
     openGraph: {
       images: trek.images?.[0] ? [trek.images[0]] : [],

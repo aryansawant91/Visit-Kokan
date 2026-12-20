@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb as db } from "@/lib/firebaseAdmin";
+import { eventListing, validEvent, districts } from "@/lib/localEvents";
 import { isAuthorizedAdmin } from "@/lib/apiAuth";
 
 export async function GET(req: NextRequest) {
@@ -8,6 +9,13 @@ export async function GET(req: NextRequest) {
   const authorId = req.nextUrl.searchParams.get("authorId");
 
   try {
+    const district = req.nextUrl.searchParams.get("events");
+    if (district !== null) {
+      if (!Object.hasOwn(districts, district)) return NextResponse.json([], {status:400});
+      const snap = await db.collection("blogs").where("eventDistrict", "==", district).get();
+      return NextResponse.json(eventListing(snap.docs.map(doc => doc.data()), district),
+        {headers: {"Cache-Control":"public, max-age=120"}});
+    }
     if (slug) {
       const snap = await db
         .collection("blogs")
@@ -66,12 +74,17 @@ export async function POST(req: NextRequest) {
       "-" +
       Date.now();
 
-    const { authorRole: _, approved: __, status: ___, ...rest } = body;
+    const { authorRole: _, approved: __, status: ___, eventDate, eventDistrict, ...rest } = body;
+    const listing = body.category === "festivals" && (eventDate || eventDistrict);
+    if (listing && !validEvent(eventDistrict, eventDate)) {
+      return NextResponse.json({error:"Invalid event date or district"}, {status:400});
+    }
 
     const blog = {
       ...rest,
+      ...(listing ? {eventDate, eventDistrict} : {}),
       slug,
-      authorRole: isAdmin ? "admin" : (body.authorRole || "user"),
+      authorRole: isAdmin ? "admin" : "user",
       approved: isAdmin,
       status: isAdmin ? "approved" : "pending",
       readTime,

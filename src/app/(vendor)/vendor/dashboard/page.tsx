@@ -94,6 +94,7 @@ export default function VendorDashboardPage() {
               <Plus size={16} />
               <span>Add Product</span>
             </Link>
+            <Link className="rounded-xl px-4 py-3 bg-white/10 text-white text-xs font-semibold" href="/vendor/services">Local services</Link>
           </div>
         </div>
 

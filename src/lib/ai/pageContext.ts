@@ -28,7 +28,7 @@ export function getPageContext(pathname?: string | null): PageContextResult {
       : "";
 
     return {
-      context: `User is viewing trek page for: ${formattedName} (slug: ${slug}). Official trek price is ₹1,499 per trekker (₹750 advance deposit to confirm slot). Status: Coming Soon, open for WhatsApp enquiry.${transitDetails}`,
+      context: `User is viewing trek page for: ${formattedName} (slug: ${slug}).`,
       suggestions: [
         "Difficulty & trail info?",
         "How to reach base?",
@@ -43,7 +43,7 @@ export function getPageContext(pathname?: string | null): PageContextResult {
   if (path === "/treks" || path.startsWith("/treks?")) {
     return {
       context:
-        "User is browsing the Visit Kokan Treks catalog (59 authentic Sahyadri and coastal treks across Raigad, Ratnagiri, Sindhudurg, and Pune).",
+        "User is browsing the Visit Kokan Treks catalog (Sahyadri and coastal treks across Raigad, Ratnagiri, Sindhudurg, and Pune).",
       suggestions: [
         "Easy beginner treks",
         "Top fort climbs",
@@ -51,7 +51,7 @@ export function getPageContext(pathname?: string | null): PageContextResult {
         "How to enquire/book",
       ],
       greeting:
-        "Welcome to Visit Kokan Treks! 🥾 We have 59 authentic Sahyadri and coastal treks. Looking for a breezy sea-fort walk, an iconic climb, or want to know upcoming batch dates?",
+        "Welcome to Visit Kokan Treks! 🥾 We have Sahyadri and coastal treks. Looking for a breezy sea-fort walk, an iconic climb, or want to know upcoming batch dates?",
     };
   }
 
