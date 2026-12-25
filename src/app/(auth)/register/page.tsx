@@ -154,7 +154,11 @@ export default function RegisterPage() {
     setError("");
     if (password !== confirm)                     { setError("Passwords do not match."); return; }
     if (password.length < 8)                      { setError("Password must be at least 8 characters."); return; }
-    if (tab === "vendor" && !businessName.trim()) { setError("Business name is required."); return; }
+    if (tab === "vendor") {
+      if (!businessName.trim()) { setError("Business name is required."); return; }
+      if (!businessAddress.trim()) { setError("Business address is required."); return; }
+      if (phone.replace(/\D/g, "").length < 10) { setError("Please enter a valid 10-digit mobile number."); return; }
+    }
 
     setRegOtpSending(true);
     try {
@@ -461,7 +465,9 @@ export default function RegisterPage() {
             {tab === "vendor" && (
               <>
                 <div>
-                  <label className="block text-xs font-medium text-kokan-earth/60 mb-1.5">Business name</label>
+                  <label className="block text-xs font-medium text-kokan-earth/60 mb-1.5">
+                    Business name <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="text" required
                     value={businessName} onChange={(e) => setBusinessName(e.target.value)}
@@ -470,12 +476,16 @@ export default function RegisterPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-kokan-earth/60 mb-1.5">Business address</label>
-                  <input
-                    type="text" required
-                    value={businessAddress} onChange={(e) => setBusinessAddress(e.target.value)}
-                    placeholder="Ratnagiri, Maharashtra"
-                    className="w-full border border-kokan-sand rounded-xl px-4 py-2.5 text-sm text-kokan-earth bg-white focus:outline-none focus:ring-2 focus:ring-kokan-green/30 placeholder:text-kokan-earth/30"
+                  <label className="block text-xs font-medium text-kokan-earth/60 mb-1.5">
+                    Full business address <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={businessAddress}
+                    onChange={(e) => setBusinessAddress(e.target.value)}
+                    placeholder="House/Plot No., Landmark, Village/Town, Taluka, District - Pincode"
+                    className="w-full border border-kokan-sand rounded-xl px-4 py-2.5 text-sm text-kokan-earth bg-white focus:outline-none focus:ring-2 focus:ring-kokan-green/30 placeholder:text-kokan-earth/30 resize-y"
                   />
                 </div>
                 <div>

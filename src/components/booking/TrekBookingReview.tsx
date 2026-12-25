@@ -82,8 +82,7 @@ export default function TrekBookingReview({
   }, []);
 
   const cleanedEmergency = emergencyPhone.replace(/\D/g, "");
-  const emergencyValid =
-    emergencyPhone.trim().length === 0 || cleanedEmergency.length >= 10;
+  const emergencyValid = cleanedEmergency.length >= 10;
   const ready = accepted && emergencyValid;
   const dueBeforeBoarding = Math.max(0, total - dueNow);
   const money = (amount: number) => "\u20b9" + amount.toLocaleString("en-IN");
@@ -409,24 +408,38 @@ export default function TrekBookingReview({
               </div>
             </div>
 
-            {/* Emergency Contact Number (Optional) */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+            {/* Emergency Contact Number (Mandatory) */}
+            <div
+              className={`rounded-2xl border p-3.5 transition ${
+                emergencyValid
+                  ? "border-emerald-200 bg-white"
+                  : "border-amber-200 bg-amber-50/30"
+              }`}
+            >
               <label
                 htmlFor="trek-emergency-phone"
                 className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <PhoneCall className="h-3.5 w-3.5 shrink-0 text-kokan-green" />
-                  Emergency Contact Number
+                  Emergency Contact Number{" "}
+                  <span className="text-red-500">*</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-                  Optional
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    emergencyValid
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-rose-100 text-rose-700"
+                  }`}
+                >
+                  {emergencyValid ? "Ready" : "Required"}
                 </span>
               </label>
               <input
                 id="trek-emergency-phone"
                 type="tel"
                 inputMode="tel"
+                required
                 disabled={loading}
                 value={emergencyPhone}
                 onChange={(event) =>
@@ -435,14 +448,19 @@ export default function TrekBookingReview({
                   )
                 }
                 placeholder="e.g. 9876543210 (family or friend)"
-                className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-kokan-green focus:bg-white focus:outline-none"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-kokan-green focus:outline-none"
               />
-              {!emergencyValid ? (
+              {emergencyPhone.trim().length === 0 ? (
+                <p className="mt-1.5 text-[11px] font-medium text-amber-800">
+                  Required — enter a 10-digit emergency number (family or
+                  friend).
+                </p>
+              ) : !emergencyValid ? (
                 <p className="mt-1.5 text-[11px] font-medium text-red-600">
-                  Please enter a valid 10-digit emergency number or leave blank.
+                  Please enter a valid 10-digit emergency contact number.
                 </p>
               ) : (
-                <p className="mt-1.5 text-[11px] text-slate-500">
+                <p className="mt-1.5 text-[11px] text-emerald-700">
                   Used only by trek leaders to reach your family/friend in an
                   emergency.
                 </p>
@@ -541,9 +559,11 @@ export default function TrekBookingReview({
                     ? `Pay now: ${money(dueNow)}`
                     : `Pay before boarding: ${money(total)}`}
                 </span>
-                {!accepted && (
+                {!ready && (
                   <span className="font-medium text-amber-700">
-                    Tick the box above to confirm
+                    {!emergencyValid
+                      ? "Enter 10-digit emergency number"
+                      : "Tick the box above to confirm"}
                   </span>
                 )}
               </div>

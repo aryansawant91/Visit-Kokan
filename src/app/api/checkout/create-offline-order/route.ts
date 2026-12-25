@@ -20,6 +20,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please review the current trek terms and accept every required acknowledgement." }, { status: 400 });
     }
 
+    const cleanedEmergency = typeof emergencyPhone === "string" ? emergencyPhone.replace(/\D/g, "") : "";
+    if ((orderType === "trek" || trekId) && cleanedEmergency.length < 10) {
+      return NextResponse.json({ error: "Please provide a valid 10-digit emergency contact number." }, { status: 400 });
+    }
+
 
     if (orderType === "trek" && trekId) {
       const trekDoc = await db.collection("treks").doc(trekId).get();

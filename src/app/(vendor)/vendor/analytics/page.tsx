@@ -1,147 +1,225 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   BarChart3,
-  TrendingUp,
-  Users,
-  Eye,
-  Calendar,
-  Sparkles,
   MapPin,
+  Package,
   Compass,
+  RefreshCw,
+  Plus,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 export default function VendorAnalyticsPage() {
+  const { user } = useAuth();
+  const [listings, setListings] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadAnalytics = async () => {
+    if (!user?.uid) return;
+    setLoading(true);
+    try {
+      const [listingsRes, productsRes] = await Promise.all([
+        fetch(`/api/listings?vendorId=${user.uid}`).then((r) =>
+          r.ok ? r.json() : []
+        ),
+        fetch(`/api/products?vendorId=${user.uid}`).then((r) =>
+          r.ok ? r.json() : []
+        ),
+      ]);
+      setListings(Array.isArray(listingsRes) ? listingsRes : []);
+      setProducts(Array.isArray(productsRes) ? productsRes : []);
+    } catch (err) {
+      console.error("Failed to load vendor analytics:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.uid) {
+      loadAnalytics();
+    }
+  }, [user?.uid]);
+
+  const liveListings = listings.filter((l) => l.approved || l.status === "approved");
+  const liveProducts = products.filter((p) => p.approved || p.status === "approved");
+  const regions = Array.from(
+    new Set(
+      [...listings, ...products]
+        .map((item) => item?.region)
+        .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+    )
+  );
+
   return (
     <div className="space-y-6 pb-12 max-w-5xl">
       {/* ── Header ── */}
-      <div>
-        <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
-          <BarChart3 className="text-[#2ecc71]" size={24} />
-          <span>Host Performance &amp; Tourist Trends</span>
-        </h1>
-        <p className="text-xs text-white/50 mt-1">
-          Traveler insights, seasonal tourist patterns, and feeder market demand for the Konkan coast
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
+            <BarChart3 className="text-[#2ecc71]" size={24} />
+            <span>Host Performance &amp; Catalog Summary</span>
+          </h1>
+          <p className="text-xs text-white/50 mt-1">
+            Live overview of your approved properties, products, and regional presence on Visit Kokan
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadAnalytics}
+          disabled={loading}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-white/80 disabled:opacity-50"
+        >
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          Refresh
+        </button>
       </div>
 
-      {/* ── Summary Stats ── */}
+      {/* ── Real Summary Stats ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-[#141414] rounded-2xl p-5 border border-white/5 space-y-1">
           <div className="flex items-center justify-between text-white/50 text-xs">
-            <span>Platform Impressions</span>
-            <Eye size={16} className="text-[#2ecc71]" />
+            <span>Listed Stays &amp; Properties</span>
+            <MapPin size={16} className="text-[#2ecc71]" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-white">4,850+</div>
-          <p className="text-[11px] text-[#2ecc71] font-semibold flex items-center gap-1">
-            <TrendingUp size={12} /> Monthly travelers visiting region
+          <div className="text-2xl sm:text-3xl font-black text-white">
+            {loading ? "…" : listings.length}
+          </div>
+          <p className="text-[11px] text-[#2ecc71] font-semibold">
+            {liveListings.length} live on site
           </p>
         </div>
 
         <div className="bg-[#141414] rounded-2xl p-5 border border-white/5 space-y-1">
           <div className="flex items-center justify-between text-white/50 text-xs">
-            <span>Average Group Size</span>
-            <Users size={16} className="text-blue-400" />
+            <span>Regional Products</span>
+            <Package size={16} className="text-amber-400" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-white">4–6 Guests</div>
-          <p className="text-[11px] text-white/40">
-            Predominantly families &amp; weekend friend groups
+          <div className="text-2xl sm:text-3xl font-black text-white">
+            {loading ? "…" : products.length}
+          </div>
+          <p className="text-[11px] text-white/45">
+            {liveProducts.length} approved &amp; active
           </p>
         </div>
 
         <div className="bg-[#141414] rounded-2xl p-5 border border-white/5 space-y-1">
           <div className="flex items-center justify-between text-white/50 text-xs">
-            <span>Average Stay Duration</span>
-            <Calendar size={16} className="text-purple-400" />
+            <span>Regions Covered</span>
+            <Compass size={16} className="text-blue-400" />
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-white">2.4 Nights</div>
-          <p className="text-[11px] text-white/40">
-            Friday evening to Sunday afternoon departures
+          <div className="text-2xl sm:text-3xl font-black text-white">
+            {loading ? "…" : regions.length}
+          </div>
+          <p className="text-[11px] text-white/45 truncate">
+            {regions.length > 0 ? regions.join(", ") : "No regions listed yet"}
           </p>
         </div>
       </div>
 
-      {/* ── Feeder Markets ── */}
-      <div className="bg-[#141414] rounded-3xl p-6 sm:p-7 border border-white/5 space-y-4">
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <Compass size={18} className="text-[#2ecc71]" />
-          <span>Top Traveler Feeder Markets for Konkan Stays</span>
-        </h2>
-        <p className="text-xs text-white/40">
-          Where tourists looking at Sindhudurg, Ratnagiri, and Raigad originate from:
-        </p>
-
-        <div className="space-y-3 pt-2">
-          <div>
-            <div className="flex justify-between text-xs font-semibold text-white mb-1.5">
-              <span>Mumbai Metropolitan Region (Thane, Navi Mumbai, Borivali, Dadar)</span>
-              <span className="text-[#2ecc71] font-bold">54%</span>
-            </div>
-            <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
-              <div className="bg-[#2ecc71] h-full rounded-full" style={{ width: "54%" }} />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs font-semibold text-white mb-1.5">
-              <span>Pune Region (Kothrud, Hinjewadi, Wakad, Baner)</span>
-              <span className="text-blue-400 font-bold">32%</span>
-            </div>
-            <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
-              <div className="bg-blue-400 h-full rounded-full" style={{ width: "32%" }} />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs font-semibold text-white mb-1.5">
-              <span>Kolhapur, Satara &amp; Western Maharashtra</span>
-              <span className="text-amber-400 font-bold">14%</span>
-            </div>
-            <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
-              <div className="bg-amber-400 h-full rounded-full" style={{ width: "14%" }} />
-            </div>
+      {/* ── Live Catalog Breakdown ── */}
+      <div className="bg-[#141414] rounded-3xl p-6 border border-white/5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-white">
+            Your Active &amp; Pending Items
+          </h2>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/vendor/listings/new"
+              className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#2ecc71] text-black hover:bg-[#27ae60]"
+            >
+              <Plus size={14} /> Add Stay
+            </Link>
+            <Link
+              href="/vendor/products/new"
+              className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl bg-white/10 text-white hover:bg-white/15"
+            >
+              <Plus size={14} /> Add Product
+            </Link>
           </div>
         </div>
-      </div>
 
-      {/* ── Seasonality Guide ── */}
-      <div className="bg-[#141414] rounded-3xl p-6 sm:p-7 border border-white/5 space-y-4">
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <Sparkles size={18} className="text-amber-400" />
-          <span>Konkan Tourist Seasons &amp; Pricing Guidance</span>
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-          <div className="bg-[#1a1a1a] p-4.5 rounded-2xl border border-white/5 space-y-2">
-            <span className="text-[10px] uppercase font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full inline-block">
-              Peak Tourist Season
-            </span>
-            <h3 className="font-bold text-sm text-white">October — February</h3>
-            <p className="text-xs text-white/50 leading-relaxed">
-              Dolphin safaris, water sports at Tarkarli, scuba diving at Malvan, and winter beach tourists. Optimal time to set premium weekend room tariffs.
-            </p>
+        {loading ? (
+          <p className="text-xs text-white/40 py-8 text-center">
+            Loading your catalog data…
+          </p>
+        ) : listings.length === 0 && products.length === 0 ? (
+          <div className="text-center py-10 rounded-2xl border border-dashed border-white/10 text-xs text-white/45">
+            No stays or products added yet. Add your first listing or product to see live status here.
           </div>
+        ) : (
+          <div className="space-y-2.5">
+            {listings.map((l) => {
+              const live = l.approved || l.status === "approved";
+              return (
+                <div
+                  key={`l-${l.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/5 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white truncate">
+                      🏡 {l.name || l.title}
+                    </p>
+                    <p className="text-xs text-white/45">
+                      {l.region || "Konkan"} ·{" "}
+                      {l.price
+                        ? `₹${Number(l.price).toLocaleString("en-IN")}/${l.priceUnit || "night"}`
+                        : "Price on request"}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${
+                      live
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-amber-500/15 text-amber-300"
+                    }`}
+                  >
+                    {live ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                    {live ? "Live" : "In Review"}
+                  </span>
+                </div>
+              );
+            })}
 
-          <div className="bg-[#1a1a1a] p-4.5 rounded-2xl border border-white/5 space-y-2">
-            <span className="text-[10px] uppercase font-bold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full inline-block">
-              Summer &amp; Mango Season
-            </span>
-            <h3 className="font-bold text-sm text-white">March — May</h3>
-            <p className="text-xs text-white/50 leading-relaxed">
-              Family summer holidays and Devgad/Ratnagiri Hapus mango tourism. Offer organic mango-tasting and village experiences to attract families.
-            </p>
+            {products.map((p) => {
+              const live = p.approved || p.status === "approved";
+              return (
+                <div
+                  key={`p-${p.id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/5 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white truncate">
+                      📦 {p.name}
+                    </p>
+                    <p className="text-xs text-white/45">
+                      {p.region || "Konkan"} · ₹
+                      {Number(p.price ?? 0).toLocaleString("en-IN")} · Stock:{" "}
+                      {p.stock ?? 0}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${
+                      live
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-amber-500/15 text-amber-300"
+                    }`}
+                  >
+                    {live ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                    {live ? "Live" : "In Review"}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-
-          <div className="bg-[#1a1a1a] p-4.5 rounded-2xl border border-white/5 space-y-2">
-            <span className="text-[10px] uppercase font-bold text-blue-400 bg-blue-500/10 px-2.5 py-0.5 rounded-full inline-block">
-              Monsoon &amp; Waterfall Season
-            </span>
-            <h3 className="font-bold text-sm text-white">June — September</h3>
-            <p className="text-xs text-white/50 leading-relaxed">
-              Lush green Sahyadri waterfalls, Amboli mist, and heritage fort trekking. Promote hot Solkadhi and traditional Surmai/Pomfret meals.
-            </p>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

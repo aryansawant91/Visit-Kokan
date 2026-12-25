@@ -744,6 +744,10 @@ export default function TravelTab() {
           return true;
         });
         unique.sort((a: any, b: any) => {
+          const aOpen = Boolean(a.isBookable && a.bookingStatus === "open");
+          const bOpen = Boolean(b.isBookable && b.bookingStatus === "open");
+          if (aOpen && !bOpen) return -1;
+          if (!aOpen && bOpen) return 1;
           if (a.featured && !b.featured) return -1;
           if (!a.featured && b.featured) return 1;
           return 0;

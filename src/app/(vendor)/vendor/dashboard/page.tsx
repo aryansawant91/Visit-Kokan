@@ -61,6 +61,9 @@ export default function VendorDashboardPage() {
 
   const approvedListings = listings.filter((l) => l.approved || l.status === "approved");
   const pendingListings = listings.filter((l) => !l.approved && l.status !== "rejected");
+  const approvedProducts = products.filter((p) => p.approved || p.status === "approved");
+  const pendingProducts = products.filter((p) => !p.approved && p.status !== "rejected");
+  const isApprovedVendor = profile?.vendorStatus === "approved";
 
   return (
     <div className="space-y-7 pb-10">
@@ -134,8 +137,11 @@ export default function VendorDashboardPage() {
           <div className="text-2xl sm:text-3xl font-black text-white">
             {loading ? "…" : products.length}
           </div>
-          <p className="text-[11px] text-white/40">
-            Regional spices, cashews &amp; mangoes
+          <p className="text-[11px] text-white/40 flex items-center gap-1">
+            <span className="text-amber-400 font-bold">{approvedProducts.length} Live</span>
+            {pendingProducts.length > 0 && (
+              <span>• {pendingProducts.length} Under Review</span>
+            )}
           </p>
         </div>
 
@@ -147,28 +153,32 @@ export default function VendorDashboardPage() {
               <ShieldCheck size={16} />
             </span>
           </div>
-          <div className="text-sm sm:text-base font-bold text-emerald-400 flex items-center gap-1.5 mt-1">
+          <div
+            className={`text-sm sm:text-base font-bold flex items-center gap-1.5 mt-1 ${
+              isApprovedVendor ? "text-emerald-400" : "text-amber-400"
+            }`}
+          >
             <CheckCircle2 size={16} />
-            <span>Active Partner</span>
+            <span>{isApprovedVendor ? "Active Partner" : "Pending Review"}</span>
           </div>
           <p className="text-[11px] text-white/40">
-            0% Commission (First 3 Months)
+            {profile?.emailVerified ? "Verified Email Account" : "Email Unverified"}
           </p>
         </div>
 
-        {/* Metric 4: Inquiries */}
+        {/* Metric 4: Contact & Profile */}
         <div className="bg-[#141414] rounded-2xl p-4 sm:p-5 border border-white/5 space-y-1 shadow-sm">
           <div className="flex items-center justify-between text-white/50 text-xs font-medium">
-            <span>Traveler Inquiries</span>
+            <span>Host Contact</span>
             <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400">
               <Calendar size={16} />
             </span>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-white">
-            Direct
+          <div className="text-sm sm:text-base font-bold text-white truncate mt-1">
+            {profile?.phone || "Not added"}
           </div>
-          <p className="text-[11px] text-purple-300 font-medium">
-            Via Verified WhatsApp &amp; Phone
+          <p className="text-[11px] text-purple-300 font-medium truncate">
+            {profile?.businessAddress ? "Business address saved" : "Complete profile details"}
           </p>
         </div>
       </div>
@@ -413,7 +423,7 @@ export default function VendorDashboardPage() {
             </li>
             <li className="flex items-start gap-2">
               <span className="text-[#2ecc71] font-bold">•</span>
-              <span>Respond to guest WhatsApp inquiries within 15 minutes for 3x bookings.</span>
+              <span>Respond promptly to guest WhatsApp inquiries to help travelers confirm their stay faster.</span>
             </li>
           </ul>
         </div>

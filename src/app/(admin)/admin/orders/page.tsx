@@ -1045,7 +1045,7 @@ export default function AdminOrdersPage() {
       ["Total Confirmed Trekkers", b.totalTrekkers, "Total Veg Meals", b.vegCount, "Total Non-Veg Meals", b.nonVegCount],
       ["Report Generated", new Date().toLocaleString("en-IN")],
       [],
-      ["#", "Passenger Name", "Age", "Gender", "Food Preference", "Pickup Location", "Primary Booker", "Mobile Number", "Email Address", "Booking ID"],
+      ["#", "Passenger Name", "Age", "Gender", "Food Preference", "Pickup Location", "Primary Booker", "Mobile Number", "Emergency Contact", "Email Address", "Booking ID"],
     ];
 
     let counter = 1;
@@ -1064,6 +1064,7 @@ export default function AdminOrdersPage() {
           o.pickupLocation || "Basepoint",
           o.userName || "Customer",
           getCustomerPhone(o) || "N/A",
+          o.emergencyPhone || "N/A",
           o.userEmail || "N/A",
           o.id.slice(0, 8),
         ]);
@@ -1085,7 +1086,7 @@ export default function AdminOrdersPage() {
       ["Total Confirmed Trekkers", b.totalTrekkers, "Total Bookings", b.orders.length],
       ["Report Generated", new Date().toLocaleString("en-IN")],
       [],
-      ["#", "Primary Booker Name", "Contact Mobile No", "Email Address", "Trekkers Count", "Pickup Location", "Payment Status", "Total Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Consent Given", "Booking ID"],
+      ["#", "Primary Booker Name", "Contact Mobile No", "Emergency Contact", "Email Address", "Trekkers Count", "Pickup Location", "Payment Status", "Total Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Consent Given", "Booking ID"],
     ];
 
     let counter = 1;
@@ -1111,6 +1112,7 @@ export default function AdminOrdersPage() {
         counter++,
         o.userName || "Guest",
         getCustomerPhone(o) || "N/A",
+        o.emergencyPhone || "N/A",
         o.userEmail || "N/A",
         trekkers,
         o.pickupLocation || "Basepoint",
@@ -1125,7 +1127,7 @@ export default function AdminOrdersPage() {
     });
 
     rows.push([]);
-    rows.push(["TOTALS", `${b.orders.length} Bookings`, "", "", b.totalTrekkers, "", "", sumTotal, sumDiscount, sumPaid, sumDue, "", ""]);
+    rows.push(["TOTALS", `${b.orders.length} Bookings`, "", "", "", b.totalTrekkers, "", "", sumTotal, sumDiscount, sumPaid, sumDue, "", ""]);
     return rows;
   };
 
@@ -1247,7 +1249,7 @@ export default function AdminOrdersPage() {
       ["Export Generated", new Date().toLocaleString("en-IN"), "Total Orders", listToExport.length],
       ["Filter Applied", quickDateFilter.toUpperCase(), "Status Filter", statusTab],
       [],
-      ["#", "Order ID", "Order Date", "Type", "Customer Name", "Mobile Phone", "Email Address", "City / Address", "Item / Trek Name", "Trekkers", "Pickup Stop", "Departure Date", "Batch Name", "Base Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Payment Mode", "Status", "Cash Collected", "Razorpay ID"],
+      ["#", "Order ID", "Order Date", "Type", "Customer Name", "Mobile Phone", "Emergency Contact", "Email Address", "City / Address", "Item / Trek Name", "Trekkers", "Pickup Stop", "Departure Date", "Batch Name", "Base Amount (INR)", "Discount (INR)", "Paid Amount (INR)", "Balance Due (INR)", "Payment Mode", "Status", "Cash Collected", "Razorpay ID"],
     ];
 
     let sumTotal = 0;
@@ -1278,6 +1280,7 @@ export default function AdminOrdersPage() {
         o.orderType,
         o.userName || "Customer",
         getCustomerPhone(o) || "N/A",
+        o.emergencyPhone || "N/A",
         o.userEmail || "N/A",
         city,
         itemName,
@@ -1297,7 +1300,7 @@ export default function AdminOrdersPage() {
     });
 
     rows.push([]);
-    rows.push(["TOTALS", `${listToExport.length} Orders`, "", "", "", "", "", "", "", sumTrekkers, "", "", "", sumTotal, sumDiscount, sumPaid, sumDue, "", "", "", ""]);
+    rows.push(["TOTALS", `${listToExport.length} Orders`, "", "", "", "", "", "", "", "", sumTrekkers, "", "", "", sumTotal, sumDiscount, sumPaid, sumDue, "", "", "", ""]);
 
     const filename = `Visit_Kokan_Master_Orders_${new Date().toISOString().split("T")[0]}.xlsx`;
     downloadExcelWorkbook(filename, [{ name: "Master Orders", rows }]);
@@ -2104,6 +2107,7 @@ export default function AdminOrdersPage() {
       const cashDue = order.remainingCash || (order.paymentType === "offline" ? order.totalAmount : 0);
 
       text += `*Booking #${order.id.slice(0, 6)}* (${orderLeader} - ${phone})\n`;
+      text += `🆘 Emergency: ${order.emergencyPhone || "N/A"}\n`;
       text += `📍 Pickup: ${pickup}\n`;
       if (cashDue > 0) {
         text += `💵 Cash Due: ₹${cashDue.toLocaleString("en-IN")}\n`;
