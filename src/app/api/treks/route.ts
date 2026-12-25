@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { adminDb as db } from "@/lib/firebaseAdmin";
 import { isAuthorizedAdmin } from "@/lib/apiAuth";
+import { clearTrekCache } from "@/lib/trekCache";
 
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("slug");
@@ -83,6 +85,9 @@ export async function POST(req: NextRequest) {
     };
 
     const ref = await db.collection("treks").add(trek);
+    clearTrekCache(trek.slug);
+    revalidatePath("/treks");
+    if (trek.slug) revalidatePath(`/treks/${trek.slug}`);
     return NextResponse.json({ id: ref.id, ...trek }, { status: 201 });
   } catch (err: any) {
     console.error("Treks POST error:", err.message);
@@ -106,10 +111,61 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    await db.collection("treks").doc(id).update({
+    const trekRef = db.collection("treks").doc(id);
+    const existingSnap = await trekRef.get();
+    const existingData = existingSnap.exists ? existingSnap.data() : null;
+    const now = new Date().toISOString();
+
+    const hasWhatsappUpdate = updates.whatsappGroupLink !== undefined;
+    const normalizedNewLink =
+      typeof updates.whatsappGroupLink === "string" ? updates.whatsappGroupLink.trim() : "";
+    const existingLink =
+      typeof existingData?.whatsappGroupLink === "string"
+        ? existingData.whatsappGroupLink.trim()
+        : "";
+
+    await trekRef.update({
       ...updates,
-      updatedAt: new Date().toISOString(),
+      ...(hasWhatsappUpdate ? { whatsappGroupLink: normalizedNewLink } : {}),
+      updatedAt: now,
     });
+
+    // Propagate updated WhatsApp group link to existing trek orders so confirmation pages and admin invites stay in sync
+    if (hasWhatsappUpdate && normalizedNewLink !== existingLink) {
+      const trekSlug =
+        (typeof updates.slug === "string" && updates.slug.trim()) ||
+        (typeof existingData?.slug === "string" && existingData.slug.trim()) ||
+        "";
+
+      const orderDocsMap = new Map<string, FirebaseFirestore.DocumentReference>();
+      const byIdSnap = await db.collection("orders").where("trekId", "==", id).get();
+      byIdSnap.docs.forEach((d) => orderDocsMap.set(d.id, d.ref));
+
+      if (trekSlug) {
+        const bySlugSnap = await db.collection("orders").where("trekSlug", "==", trekSlug).get();
+        bySlugSnap.docs.forEach((d) => orderDocsMap.set(d.id, d.ref));
+      }
+
+      const refs = Array.from(orderDocsMap.values());
+      for (let i = 0; i < refs.length; i += 450) {
+        const batch = db.batch();
+        refs.slice(i, i + 450).forEach((ref) => {
+          batch.update(ref, {
+            whatsappGroupLink: normalizedNewLink || null,
+            updatedAt: now,
+          });
+        });
+        await batch.commit();
+      }
+    }
+
+    const affectedSlug =
+      (typeof updates.slug === "string" && updates.slug) ||
+      (typeof existingData?.slug === "string" && existingData.slug) ||
+      undefined;
+    clearTrekCache();
+    revalidatePath("/treks");
+    if (affectedSlug) revalidatePath(`/treks/${affectedSlug}`);
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
@@ -130,7 +186,12 @@ export async function DELETE(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ error: "Missing id" }, { status: 400 });
     }
+    const existingSnap = await db.collection("treks").doc(id).get();
+    const existingSlug = existingSnap.exists ? existingSnap.data()?.slug : undefined;
     await db.collection("treks").doc(id).delete();
+    clearTrekCache();
+    revalidatePath("/treks");
+    if (existingSlug) revalidatePath(`/treks/${existingSlug}`);
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

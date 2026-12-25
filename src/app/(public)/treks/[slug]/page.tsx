@@ -5,6 +5,12 @@ import { Trek } from "@/types/trek";
 import TrekJsonLd from "@/components/trek/TrekJsonLd";
 import TrekDetailClientView from "@/components/trek/TrekDetailClientView";
 import { adminDb } from "@/lib/firebaseAdmin";
+import {
+  TREK_CACHE_TTL_MS,
+  trekMemoryCache,
+  getAllApprovedTreksCache,
+  setAllApprovedTreksCache,
+} from "@/lib/trekCache";
 
 // Enable ISR (Incremental Static Regeneration) on Vercel Edge CDN for sub-50ms TTFB
 export const revalidate = 3600; // 1 hour edge cache
@@ -28,10 +34,7 @@ export async function generateStaticParams() {
   return [];
 }
 
-// In-memory cache for fast repeated lookups during server rendering
-const trekMemoryCache = new Map<string, { data: Trek | null; time: number }>();
-let allApprovedTreksCache: { data: Trek[]; time: number } | null = null;
-const CACHE_TTL_MS = 60_000 * 15; // 15 mins
+
 
 const TREK_ALIAS_MAP: Record<string, string> = {
   "raigad": "raigad-fort",
@@ -89,7 +92,7 @@ async function getTrek(rawSlug: string): Promise<Trek | null> {
   if (!slug) return null;
 
   const cached = trekMemoryCache.get(slug);
-  if (cached && Date.now() - cached.time < CACHE_TTL_MS) {
+  if (cached && Date.now() - cached.time < TREK_CACHE_TTL_MS) {
     return cached.data;
   }
 
@@ -127,15 +130,16 @@ async function getTrek(rawSlug: string): Promise<Trek | null> {
       }
 
       // Fuzzy token fallback against approved treks to eliminate 404s on slight slug variations
-      if (!allApprovedTreksCache || Date.now() - allApprovedTreksCache.time >= CACHE_TTL_MS) {
+      let approvedCache = getAllApprovedTreksCache();
+      if (!approvedCache || Date.now() - approvedCache.time >= TREK_CACHE_TTL_MS) {
         const allSnap = await adminDb
           .collection("treks")
           .where("approved", "==", true)
           .get();
-        allApprovedTreksCache = {
-          data: allSnap.docs.map((d) => serializeDoc<Trek>(d.id, d.data())),
-          time: Date.now(),
-        };
+        setAllApprovedTreksCache(
+          allSnap.docs.map((d) => serializeDoc<Trek>(d.id, d.data()))
+        );
+        approvedCache = getAllApprovedTreksCache();
       }
 
       const stopWords = new Set(["trek", "fort", "expedition", "walk", "trail", "peak", "waterfall", "ghat", "the", "and", "of"]);
@@ -143,11 +147,11 @@ async function getTrek(rawSlug: string): Promise<Trek | null> {
         .split("-")
         .filter((t) => t.length > 2 && !stopWords.has(t));
 
-      if (queryTokens.length > 0) {
-        const fuzzyMatch = allApprovedTreksCache.data.find((t) => {
+      if (queryTokens.length > 0 && approvedCache) {
+        const fuzzyMatch = approvedCache.data.find((t) => {
           const target = `${t.slug || ""} ${t.name || ""}`.toLowerCase();
           return queryTokens.every((tok) => target.includes(tok));
-        }) || allApprovedTreksCache.data.find((t) => {
+        }) || approvedCache.data.find((t) => {
           const target = (t.slug || "").toLowerCase();
           return target.startsWith(queryTokens[0]) || queryTokens[0].length >= 5 && target.includes(queryTokens[0]);
         });

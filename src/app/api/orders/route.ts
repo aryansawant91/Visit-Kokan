@@ -18,7 +18,32 @@ export async function GET(req: NextRequest) {
       if (session?.uid && session.role !== "admin" && data?.userId && data.userId !== session.uid) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
-      return NextResponse.json({ id: snap.id, ...data });
+
+      let resolvedWhatsappLink = data?.whatsappGroupLink ?? null;
+      if (data?.orderType === "trek") {
+        let trekWhatsappLink: string | null = null;
+        if (typeof data.trekId === "string" && data.trekId.trim()) {
+          const trekDoc = await db.collection("treks").doc(data.trekId.trim()).get();
+          const link = trekDoc.exists ? trekDoc.data()?.whatsappGroupLink : null;
+          if (typeof link === "string" && link.trim()) trekWhatsappLink = link.trim();
+        } else if (typeof data.trekSlug === "string" && data.trekSlug.trim()) {
+          const trekSnap = await db
+            .collection("treks")
+            .where("slug", "==", data.trekSlug.trim())
+            .limit(1)
+            .get();
+          const link = !trekSnap.empty ? trekSnap.docs[0].data()?.whatsappGroupLink : null;
+          if (typeof link === "string" && link.trim()) trekWhatsappLink = link.trim();
+        }
+        if (trekWhatsappLink) {
+          resolvedWhatsappLink = trekWhatsappLink;
+        }
+      }
+
+      return NextResponse.json(
+        { id: snap.id, ...data, whatsappGroupLink: resolvedWhatsappLink },
+        { headers: { "Cache-Control": "private, no-cache, no-store, must-revalidate" } }
+      );
     }
 
     if (userId) {

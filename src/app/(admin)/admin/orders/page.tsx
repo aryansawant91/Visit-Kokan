@@ -178,7 +178,7 @@ export default function AdminOrdersPage() {
   const [bannerCtaLink, setBannerCtaLink] = useState("/treks");
   const [bannerImageUrl, setBannerImageUrl] = useState("");
   const [bannerSeatsLeft, setBannerSeatsLeft] = useState("");
-  const [trekCatalog, setTrekCatalog] = useState<Array<{ name: string; slug: string; images?: string[] }>>([]);
+  const [trekCatalog, setTrekCatalog] = useState<Array<{ id?: string; name: string; slug: string; images?: string[]; whatsappGroupLink?: string }>>([]);
   const [batchBanners, setBatchBanners] = useState<Banner[]>([]);
   const [bannerToggleLoadingKey, setBannerToggleLoadingKey] = useState<string | null>(null);
   const [renamingBatchKey, setRenamingBatchKey] = useState<string | null>(null);
@@ -297,8 +297,8 @@ export default function AdminOrdersPage() {
   const fetchBannersAndTreks = async () => {
     try {
       const [bRes, tRes] = await Promise.all([
-        fetch("/api/banners?all=true"),
-        fetch("/api/treks"),
+        fetch("/api/banners?all=true", { cache: "no-store" }),
+        fetch("/api/treks?all=true", { cache: "no-store" }),
       ]);
       if (bRes.ok) {
         const bData = await bRes.json();
@@ -1337,6 +1337,14 @@ export default function AdminOrdersPage() {
   };
 
   // ── WhatsApp Quick Template Generator ─────────────────────────────────────
+  const getOrderWhatsappGroupLink = (order: Order) => {
+    const matchedById = order.trekId ? trekCatalog.find((t) => t.id === order.trekId) : undefined;
+    const matchedBySlug = !matchedById && order.trekSlug ? trekCatalog.find((t) => t.slug === order.trekSlug) : undefined;
+    const matchedByName = !matchedById && !matchedBySlug && order.trekName ? findTrekInfo(order.trekName) : undefined;
+    const matchedTrek = matchedById || matchedBySlug || matchedByName;
+    return matchedTrek?.whatsappGroupLink?.trim() || order.whatsappGroupLink?.trim() || "";
+  };
+
   const openWhatsAppModal = (order: Order, defaultType: "reminder" | "confirmation" | "group_invite" | "pickup" = "reminder") => {
     setWhatsappModalOrder(order);
     setWhatsappTemplate(defaultType);
@@ -1354,7 +1362,8 @@ export default function AdminOrdersPage() {
     } else if (defaultType === "confirmation") {
       msg = `Namaskar ${name}! 🧗\nYour booking for *${trek}* is confirmed!\n\n📅 Date: ${date}\n📍 Pickup: ${pickup}\n👥 Trekkers: ${count} Person(s)\n🔖 Booking ID: #${order.id.slice(0, 8)}\n\nGet ready for an amazing journey with Visit Kokan! 🌿`;
     } else if (defaultType === "group_invite") {
-      msg = `Namaskar ${name}! 🎒\nPlease join the official traveler group for your upcoming trek *${trek}* (${order.batchName || "Batch"}):\n${order.whatsappGroupLink || "https://chat.whatsapp.com/..."}\n\nAll live pickup updates and trek lead instructions will be shared here! 📲`;
+      const groupLink = getOrderWhatsappGroupLink(order);
+      msg = `Namaskar ${name}! 🎒\nPlease join the official traveler group for your upcoming trek *${trek}* (${order.batchName || "Batch"}):\n${groupLink || "https://chat.whatsapp.com/..."}\n\nAll live pickup updates and trek lead instructions will be shared here! 📲`;
     } else if (defaultType === "pickup") {
       msg = `Namaskar ${name}! 🚌\nQuick reminder: Please report to your pickup point (*${pickup}*) 15 minutes before the departure time for ${trek} (${date}).\nRemember to carry 2L water and trekking shoes. See you soon! - Visit Kokan`;
     }
@@ -1377,7 +1386,8 @@ export default function AdminOrdersPage() {
     } else if (type === "confirmation") {
       setWhatsappMessage(`Namaskar ${name}! 🧗\nYour booking for *${trek}* is confirmed!\n\n📅 Date: ${date}\n📍 Pickup: ${pickup}\n👥 Trekkers: ${count} Person(s)\n🔖 Booking ID: #${whatsappModalOrder.id.slice(0, 8)}\n\nGet ready for an amazing journey with Visit Kokan! 🌿`);
     } else if (type === "group_invite") {
-      setWhatsappMessage(`Namaskar ${name}! 🎒\nPlease join the official traveler group for your upcoming trek *${trek}* (${whatsappModalOrder.batchName || "Batch"}):\n${whatsappModalOrder.whatsappGroupLink || "https://chat.whatsapp.com/..."}\n\nAll live pickup updates and trek lead instructions will be shared here! 📲`);
+      const groupLink = getOrderWhatsappGroupLink(whatsappModalOrder);
+      setWhatsappMessage(`Namaskar ${name}! 🎒\nPlease join the official traveler group for your upcoming trek *${trek}* (${whatsappModalOrder.batchName || "Batch"}):\n${groupLink || "https://chat.whatsapp.com/..."}\n\nAll live pickup updates and trek lead instructions will be shared here! 📲`);
     } else if (type === "pickup") {
       setWhatsappMessage(`Namaskar ${name}! 🚌\nQuick reminder: Please report to your pickup point (*${pickup}*) 15 minutes before the departure time for ${trek} (${date}).\nRemember to carry 2L water and trekking shoes. See you soon! - Visit Kokan`);
     }
