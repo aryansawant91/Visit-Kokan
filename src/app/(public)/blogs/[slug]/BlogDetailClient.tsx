@@ -6,7 +6,7 @@ import { Blog } from "@/types/blog";
 import { BLOG_CATEGORIES } from "@/constants/blogCategories";
 import {
   Clock, Eye, ArrowLeft, Share2, Twitter,
-  Facebook, Link2, BookOpen
+  Facebook, Link2, BookOpen, MessageCircle
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -89,14 +89,23 @@ export default function BlogDetailPage({initialBlog}: {initialBlog: Blog}) {
             />
 
             <button
+              onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(blog.title + " — " + window.location.href)}`)}
+              aria-label="Share on WhatsApp"
+              className="p-2 rounded-lg hover:bg-emerald-50 text-emerald-600 transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" />
+            </button>
+            <button
               onClick={() => window.open(`https://twitter.com/intent/tweet?url=${window.location.href}&text=${encodeURIComponent(blog.title)}`)}
-              className="p-2 rounded-lg hover:bg-kokan-sand/20 text-kokan-earth/40 hover:text-kokan-earth transition-colors cursor-pointer"
+              aria-label="Share on Twitter"
+              className="hidden sm:inline-flex p-2 rounded-lg hover:bg-kokan-sand/20 text-kokan-earth/40 hover:text-kokan-earth transition-colors cursor-pointer"
             >
               <Twitter className="w-4 h-4" />
             </button>
             <button
               onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${window.location.href}`)}
-              className="p-2 rounded-lg hover:bg-kokan-sand/20 text-kokan-earth/40 hover:text-kokan-earth transition-colors cursor-pointer"
+              aria-label="Share on Facebook"
+              className="hidden sm:inline-flex p-2 rounded-lg hover:bg-kokan-sand/20 text-kokan-earth/40 hover:text-kokan-earth transition-colors cursor-pointer"
             >
               <Facebook className="w-4 h-4" />
             </button>
@@ -111,7 +120,8 @@ export default function BlogDetailPage({initialBlog}: {initialBlog: Blog}) {
         </div>
       </div>
 
-      <article className="max-w-4xl mx-auto px-4 py-10">
+      <article className="max-w-4xl mx-auto px-3 sm:px-4 py-6 sm:py-10">
+        <div className="bg-white rounded-3xl border border-kokan-sand/30 p-5 sm:p-10 shadow-2xs">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -221,7 +231,7 @@ export default function BlogDetailPage({initialBlog}: {initialBlog: Blog}) {
           </div>
         )}
 
-        <div className="mt-8 p-6 bg-kokan-green/5 border border-kokan-green/20 rounded-2xl text-center">
+        <div className="mt-8 p-5 sm:p-6 bg-kokan-green/5 border border-kokan-green/20 rounded-2xl text-center">
           <Share2 className="w-6 h-6 text-kokan-green mx-auto mb-2" />
           <p className="font-semibold text-kokan-earth mb-1">
             {isMarathi ? "हा लेख आवडला का?" : "Enjoyed this story?"}
@@ -229,7 +239,13 @@ export default function BlogDetailPage({initialBlog}: {initialBlog: Blog}) {
           <p className="text-sm text-kokan-earth/50 mb-4">
             {isMarathi ? "इतर कोकण व सह्याद्री प्रेमींना नक्की शेअर करा" : "Share it with fellow Kokan lovers"}
           </p>
-          <div className="flex justify-center gap-3">
+          <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3">
+            <button
+              onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(blog.title + " — " + window.location.href)}`)}
+              className="flex items-center gap-2 px-4 py-2 bg-[#25D366]/15 text-[#1b7f42] rounded-xl text-sm font-semibold hover:bg-[#25D366]/25 transition-colors cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" /> WhatsApp
+            </button>
             <button
               onClick={() => window.open(`https://twitter.com/intent/tweet?url=${window.location.href}&text=${encodeURIComponent(blog.title)}`)}
               className="flex items-center gap-2 px-4 py-2 bg-[#1DA1F2]/10 text-[#1DA1F2] rounded-xl text-sm font-medium hover:bg-[#1DA1F2]/20 transition-colors cursor-pointer"
@@ -249,6 +265,7 @@ export default function BlogDetailPage({initialBlog}: {initialBlog: Blog}) {
               <Link2 className="w-4 h-4" /> {copied ? "Copied!" : "Copy Link"}
             </button>
           </div>
+        </div>
         </div>
       </article>
 
