@@ -1,4 +1,5 @@
 import { getTravelLogistics } from "@/lib/travelLogistics";
+import { SITE_URL } from "@/constants/contact";
 
 interface Props {
   name: string;
@@ -23,8 +24,9 @@ export default function TrekJsonLd({
   duration,
   bestSeason,
 }: Props) {
+  const baseUrl = SITE_URL.replace(/\/$/, "");
   const logistics = getTravelLogistics(slug, name, region);
-  const url = `https://visitkokan.in/treks/${slug}`;
+  const url = `${baseUrl}/treks/${slug}`;
 
   const faqItems = [
     {
@@ -95,13 +97,13 @@ export default function TrekJsonLd({
             "@type": "ListItem",
             position: 1,
             name: "Home",
-            item: "https://visitkokan.in",
+            item: baseUrl,
           },
           {
             "@type": "ListItem",
             position: 2,
             name: "Treks",
-            item: "https://visitkokan.in/treks",
+            item: `${baseUrl}/treks`,
           },
           {
             "@type": "ListItem",

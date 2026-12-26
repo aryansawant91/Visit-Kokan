@@ -1,4 +1,6 @@
 import { getTravelLogistics } from "@/lib/travelLogistics";
+import { SITE_URL } from "@/constants/contact";
+import type { DestinationFaqItem } from "@/lib/destinationSeo";
 
 interface Props {
   name: string;
@@ -8,6 +10,7 @@ interface Props {
   slug: string;
   bestSeason?: string;
   highlights?: string[];
+  extraFaqs?: DestinationFaqItem[];
 }
 
 export default function DestinationJsonLd({
@@ -18,9 +21,11 @@ export default function DestinationJsonLd({
   slug,
   bestSeason,
   highlights,
+  extraFaqs = [],
 }: Props) {
+  const baseUrl = SITE_URL.replace(/\/$/, "");
   const logistics = getTravelLogistics(slug, name, region);
-  const url = `https://visitkokan.in/destinations/${slug}`;
+  const url = `${baseUrl}/destinations/${slug}`;
 
   const faqItems = [
     {
@@ -65,6 +70,14 @@ export default function DestinationJsonLd({
           },
         ]
       : []),
+    ...extraFaqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
   ];
 
   const jsonLd = {
@@ -105,13 +118,13 @@ export default function DestinationJsonLd({
             "@type": "ListItem",
             position: 1,
             name: "Home",
-            item: "https://visitkokan.in",
+            item: baseUrl,
           },
           {
             "@type": "ListItem",
             position: 2,
             name: "Destinations",
-            item: "https://visitkokan.in/destinations",
+            item: `${baseUrl}/destinations`,
           },
           {
             "@type": "ListItem",

@@ -72,6 +72,7 @@ export async function buildDynamicSitemapUrls(): Promise<SitemapUrl[]> {
 
     listingSnap.docs.forEach((doc) => {
       const d = doc.data();
+      if (d.addedBy === "seed-script") return;
       const slug = d.slug || doc.id;
       urls.push({
         loc: `${baseUrl}/listings/${slug}`,

@@ -8,6 +8,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import {SavedProvider} from "@/components/SavedPlaces"
 import { CartProvider } from '@/context/CartContext'
 import PwaRegistrar from '@/components/pwa/PwaRegistrar'
+import { SITE_URL } from '@/constants/contact'
 
 const AIChatWidget = dynamic(() => import('@/components/ai/AIChatWidget'), {
   ssr: false,
@@ -31,7 +32,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   manifest: '/travel.webmanifest',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://visitkokan.in'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'Visit Kokan — Discover the Konkan Coast',
     template: '%s | Visit Kokan',
@@ -51,7 +52,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    url: 'https://visitkokan.in',
+    url: SITE_URL,
     siteName: 'Visit Kokan',
   },
 }

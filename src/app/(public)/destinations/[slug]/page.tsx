@@ -11,6 +11,8 @@ import HeroCarousel from "@/components/destination/HeroCarousel";
 import DestinationTabs from "@/components/destination/DestinationTabs";
 import TrackedExternalLink from "@/components/analytics/TrackedExternalLink";
 import { adminDb } from "@/lib/firebaseAdmin";
+import { getTravelLogistics } from "@/lib/travelLogistics";
+import { getDestinationSeoEnrichment } from "@/lib/destinationSeo";
 
 // Enable ISR on Vercel Edge CDN for sub-50ms TTFB
 export const revalidate = 3600;
@@ -235,11 +237,24 @@ export async function generateMetadata({ params }: { params: any }): Promise<Met
   const slug = resolvedParams?.slug;
   const dest = await getDestination(slug);
   if (!dest) return { title: "Destination Not Found" };
+  const resolvedSlug = dest.slug || slug;
+  const logistics = getTravelLogistics(resolvedSlug, dest.name, dest.region || "Konkan");
+  const seo = getDestinationSeoEnrichment(
+    resolvedSlug,
+    dest.name,
+    dest.region || "Konkan",
+    dest.description || dest.shortDescription,
+    dest.highlights,
+    logistics
+  );
   return {
-    title: dest.name,
-    alternates: { canonical: "/destinations/" + encodeURIComponent(dest.slug || slug) },
-    description: dest.description || dest.shortDescription || `Discover ${dest.name} in ${dest.region}, Maharashtra.`,
+    title: seo.seoTitle,
+    alternates: { canonical: "/destinations/" + encodeURIComponent(resolvedSlug) },
+    description: seo.seoDescription,
+    keywords: seo.keywords,
     openGraph: {
+      title: seo.seoTitle,
+      description: seo.seoDescription,
       images: dest.images?.[0] ? [dest.images[0]] : dest.coverImage ? [dest.coverImage] : [],
     },
   };
@@ -292,17 +307,28 @@ export default async function DestinationPage({
   )}`;
 
   const season = parseSeason(dest.bestSeason);
+  const resolvedSlug = dest.slug || slug;
+  const logistics = getTravelLogistics(resolvedSlug, dest.name, dest.region || "Konkan");
+  const seo = getDestinationSeoEnrichment(
+    resolvedSlug,
+    dest.name,
+    dest.region || "Konkan",
+    dest.description || dest.shortDescription,
+    dest.highlights,
+    logistics
+  );
 
   return (
     <div className="min-h-screen bg-[#dce5da] sm:py-6 sm:px-4 lg:py-8 lg:px-8 flex justify-center items-start">
       <DestinationJsonLd
         name={dest.name}
-        description={dest.description}
+        description={seo.seoDescription}
         image={allImages[0]}
         region={dest.region}
         slug={dest.slug}
         bestSeason={dest.bestSeason}
         highlights={dest.highlights}
+        extraFaqs={seo.extraFaqs}
       />
 
       {/* ── Outer App-Style Canvas Frame (Phone canvas on mobile, luxury 12-col desktop layout on lg+) ── */}
@@ -385,6 +411,8 @@ export default async function DestinationPage({
                 category={category}
                 season={season}
                 mapsUrl={mapsUrl}
+                relatedLinks={seo.relatedLinks}
+                faqs={seo.extraFaqs}
               />
 
             </div>

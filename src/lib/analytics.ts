@@ -6,7 +6,13 @@ export type GAKeyEventName =
   | "trip_planner_generated"
   | "ferry_schedule_view"
   | "banner_cta_click"
-  | "trek_book_click";
+  | "trek_book_click"
+  | "destination_card_click"
+  | "nearby_place_click"
+  | "accommodation_click"
+  | "ferry_search"
+  | "map_marker_click"
+  | "outbound_directions_click";
 
 function getAnonymousSessionId(): string {
   try {

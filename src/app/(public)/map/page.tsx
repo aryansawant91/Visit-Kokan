@@ -1,10 +1,12 @@
 import { Metadata } from "next";
 import KonkanMap from "./KonkanMap";
+import { SITE_URL } from "@/constants/contact";
 
 export const metadata: Metadata = {
-  title: "Interactive Konkan Visual Route Map 2026 — Beaches, Forts & Ferries",
+  title: "Interactive Konkan Route Map — Beaches, Forts & Ferries",
   description:
-    "Interactive map of coastal Maharashtra. Explore 48 destinations, 60 Sahyadri forts & mountain treks, and 5 vehicle ferry shortcuts across Raigad, Ratnagiri, and Sindhudurg.",
+    "Interactive map of coastal Maharashtra. Explore Konkan beaches, Sahyadri forts, treks, and vehicle ferry shortcuts across Raigad, Ratnagiri, and Sindhudurg.",
+  alternates: { canonical: "/map" },
   keywords: [
     "Konkan interactive map",
     "Maharashtra coastal route map",
@@ -14,10 +16,10 @@ export const metadata: Metadata = {
     "Konkan ferry routes map",
   ],
   openGraph: {
-    title: "Interactive Konkan Coastal Map Explorer 2026 | Visit Kokan",
+    title: "Interactive Konkan Coastal Map Explorer | Visit Kokan",
     description:
-      "Explore the entire 720 km Konkan coastline on an interactive map. Pinpoint beaches, sea forts, waterfalls, ferry crossings and driving distances.",
-    url: "https://visitkokan.in/map",
+      "Explore the Konkan coastline on an interactive map. Pinpoint beaches, sea forts, waterfalls, ferry crossings and driving distances.",
+    url: `${SITE_URL.replace(/\/$/, "")}/map`,
     type: "website",
   },
 };

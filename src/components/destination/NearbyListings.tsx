@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Star, ArrowRight } from "lucide-react";
 import DestinationStayEnquiryBox from "./DestinationStayEnquiryBox";
 import { isUnoptimizedUrl } from "@/lib/imageUtils";
+import { trackGAEvent } from "@/lib/analytics";
 
 interface Props {
   region: string;
@@ -68,6 +69,13 @@ export default function NearbyListings({ region, currentSlug, destinationName }:
           <Link
             key={listing.id}
             href={`/listings/${listing.slug}`}
+            onClick={() =>
+              trackGAEvent("accommodation_click", {
+                source: `nearby_${currentSlug}`,
+                item_name: listing.name,
+                region,
+              })
+            }
             className="w-[142px] bg-white rounded-xl border border-[#d6e2d4] overflow-hidden shrink-0 shadow-2xs hover:shadow-sm hover:border-[#2D6A4F]/50 transition-all flex flex-col group"
           >
             {/* Image + Rating Tag */}

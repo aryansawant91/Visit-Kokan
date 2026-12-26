@@ -21,9 +21,10 @@ import {
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: "About Visit Kokan | Coastal Stays, Sahyadri Treks & Local Experiences",
+  title: "About Visit Kokan — Coastal Stays, Sahyadri Treks & Local Experiences",
   description:
     "Discover Visit Kokan — connecting travelers with verified Sahyadri treks, authentic Konkan homestays, Ro-Ro ferry guides, regional produce, and AI trip planning.",
+  alternates: { canonical: "/about" },
 };
 
 async function getAboutStats() {

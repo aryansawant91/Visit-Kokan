@@ -67,6 +67,21 @@ export default function FerryClientView() {
     });
   }, []);
 
+  // Track debounced ferry search/filter usage (no duplicate initial fire)
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q && districtFilter === "All" && vehicleFilter === "All") return;
+    const timer = setTimeout(() => {
+      trackGAEvent("ferry_search", {
+        query: q || "filter_only",
+        district: districtFilter,
+        vehicle: vehicleFilter,
+        results_count: filteredRoutes.length,
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [searchQuery, districtFilter, vehicleFilter, filteredRoutes.length]);
+
   const toggleExpand = (id: string) => {
     setExpandedRouteId((curr) => {
       const next = curr === id ? null : id;

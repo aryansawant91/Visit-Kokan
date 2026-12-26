@@ -190,10 +190,15 @@ export async function generateMetadata({ params }: { params: any }): Promise<Met
   const slug = resolvedParams?.slug;
   const trek = await getTrek(slug);
   if (!trek) return { title: "Trek Not Found" };
+  const region = trek.region || "Maharashtra";
+  const diff = trek.difficulty || "Moderate";
+  const dur = trek.duration || "1 Day";
   return {
-    title: `${trek.name} Trek Expedition`,
+    title: `${trek.name} Trek (${region}) — ${diff}, ${dur} & Batch Booking`,
     alternates: { canonical: "/treks/" + encodeURIComponent(trek.slug || slug) },
-    description: trek.description || `Explore ${trek.name} trek in ${trek.region}, Maharashtra.`,
+    description:
+      trek.description ||
+      `Book ${trek.name} trek in ${region}. Difficulty: ${diff}, Duration: ${dur}. View trail route, pickup points, and upcoming batch dates on Visit Kokan.`,
     openGraph: {
       images: trek.images?.[0] ? [trek.images[0]] : [],
     },

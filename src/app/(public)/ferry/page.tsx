@@ -1,10 +1,12 @@
 import { Metadata } from "next";
 import FerryClientView from "./FerryClientView";
+import { SITE_URL } from "@/constants/contact";
 
 export const metadata: Metadata = {
-  title: "Konkan Ferry & Ro-Ro Timetables 2026 — Vehicle Fares, Routes & Schedules",
+  title: "Konkan Ferry & Ro-Ro Timetables — Vehicle Fares, Routes & Schedules",
   description:
-    "Official schedules, vehicle fares and real-time guidance for coastal ferries across Maharashtra: Mumbai-Mandwa Ro-Ro, Bagmandla-Bankot (Velas), Dighi-Agardanda, Dabhol-Dhopave, and Jaigad-Tavsal.",
+    "Official schedules, vehicle fares and guidance for coastal ferries across Maharashtra: Mumbai-Mandwa Ro-Ro, Bagmandla-Bankot (Velas), Dighi-Agardanda, Dabhol-Dhopave, and Jaigad-Tavsal.",
+  alternates: { canonical: "/ferry" },
   keywords: [
     "Konkan ferry timings",
     "Mumbai Mandwa Ro-Ro fares",
@@ -16,10 +18,10 @@ export const metadata: Metadata = {
     "Harihareshwar to Velas ferry",
   ],
   openGraph: {
-    title: "Konkan Coastal Ferry & Ro-Ro Directory 2026 | Visit Kokan",
+    title: "Konkan Coastal Ferry & Ro-Ro Directory | Visit Kokan",
     description:
-      "Save hours on your Konkan coastal road trip. Vehicle fares, live timings, and jetty locations for cars, bikes & passengers across coastal Maharashtra.",
-    url: "https://visitkokan.in/ferry",
+      "Save hours on your Konkan coastal road trip. Vehicle fares, timings, and jetty locations for cars, bikes & passengers across coastal Maharashtra.",
+    url: `${SITE_URL.replace(/\/$/, "")}/ferry`,
     type: "website",
   },
 };

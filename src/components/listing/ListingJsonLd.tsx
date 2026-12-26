@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/constants/contact";
+
 interface Props {
   name: string;
   description: string;
@@ -20,7 +22,7 @@ export default function ListingJsonLd({
     "@type": "LocalBusiness",
     name,
     description,
-    url: `https://visitkokan.in/listings/${slug}`,
+    url: `${SITE_URL.replace(/\/$/, "")}/listings/${slug}`,
     image: image ?? "",
     address: {
       "@type": "PostalAddress",

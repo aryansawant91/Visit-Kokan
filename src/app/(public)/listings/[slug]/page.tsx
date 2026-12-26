@@ -49,8 +49,11 @@ export async function generateMetadata({ params }: { params: any }): Promise<Met
   const listing = await getListing(slug);
   if (!listing) return { title: "Listing Not Found" };
   return {
-    title: listing.name,
-    description: listing.description,
+    title: `${listing.name} — Homestay & Stay in ${listing.region || "Konkan"}`,
+    alternates: { canonical: "/listings/" + encodeURIComponent(listing.slug || slug) },
+    description:
+      listing.description ||
+      `Book ${listing.name} in ${listing.region || "Konkan"}, Maharashtra. Verified homestay with photos, rates & direct inquiry on Visit Kokan.`,
     openGraph: { images: listing.images?.[0] ? [listing.images[0]] : [] },
   };
 }

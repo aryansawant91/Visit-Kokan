@@ -41,6 +41,8 @@ import { isSeaFort } from "@/lib/tides/konkanTides";
 import LanguageToggle from "@/components/ui/LanguageToggle";
 import { useMarathiReader } from "@/hooks/useMarathiReader";
 import { getTravelLogistics } from "@/lib/travelLogistics";
+import { trackGAEvent } from "@/lib/analytics";
+import type { DestinationFaqItem, RelatedDestinationLink } from "@/lib/destinationSeo";
 
 // Code-split tab panels to keep destination initial payload featherweight
 const NearbyListings = dynamic(() => import("./NearbyListings"), {
@@ -61,6 +63,8 @@ interface DestinationTabsProps {
   category?: { emoji: string; label: string; value: string } | null;
   season: { short: string; detail: string };
   mapsUrl: string;
+  relatedLinks?: RelatedDestinationLink[];
+  faqs?: DestinationFaqItem[];
 }
 
 function HighlightIcon({ text }: { text: string }) {
@@ -148,6 +152,8 @@ export default function DestinationTabs({
   category,
   season,
   mapsUrl,
+  relatedLinks = [],
+  faqs = [],
 }: DestinationTabsProps) {
   const [activeTab, setActiveTab] = useState<string>("section-overview");
   const [showAllWarnings, setShowAllWarnings] = useState(false);
@@ -823,7 +829,14 @@ export default function DestinationTabs({
 
                   {/* Actionable View Button navigating to destination on our site */}
                   <Link
-                    href={`/destinations/${getPlaceDestinationSlug(place.name, place.slug)}${dest.slug ? `?from=${dest.slug}` : ""}`}
+                    href={`/destinations/${getPlaceDestinationSlug(place.name, place.slug)}`}
+                    onClick={() =>
+                      trackGAEvent("nearby_place_click", {
+                        source: dest.slug,
+                        item_name: place.name,
+                        region: dest.region,
+                      })
+                    }
                     className="px-3 py-1.5 bg-[#142607] hover:bg-[#2D6A4F] text-white text-xs font-bold rounded-lg flex items-center gap-1.5 shrink-0 shadow-xs active:scale-95 transition-all mt-0.5"
                     aria-label={`View ${place.name} on Visit Kokan`}
                   >
@@ -895,6 +908,65 @@ export default function DestinationTabs({
             <NearbyListings region={dest.region} currentSlug={dest.slug} destinationName={dest.name} />
           </ScrollDeferredSection>
         </div>
+
+        {/* Related Guides, Ferry Shortcuts & Internal Discovery */}
+        {relatedLinks.length > 0 && (
+          <div className="bg-white rounded-xl p-3.5 sm:p-4 border border-[#d6e2d4] shadow-xs space-y-3">
+            <h2 className="text-xs font-bold tracking-wider uppercase text-[#2D6A4F] flex items-center gap-1.5">
+              <Compass size={13} className="text-[#2D6A4F]" /> Explore Related Guides &amp; Routes
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {relatedLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() =>
+                    trackGAEvent("destination_card_click", {
+                      source: `related_${dest.slug}`,
+                      item_name: link.label,
+                      region: dest.region,
+                    })
+                  }
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#e0e9df] bg-[#f8faf7] px-3 py-2.5 hover:border-[#2D6A4F]/50 hover:bg-[#edf3eb]/60 transition-colors group"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#2D6A4F] block">
+                      {link.tag}
+                    </span>
+                    <span className="text-xs font-bold text-[#142e1b] group-hover:text-[#2D6A4F] truncate block">
+                      {link.label}
+                    </span>
+                  </div>
+                  <ChevronRight size={14} className="text-[#2D6A4F] shrink-0" />
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Destination FAQs (Matches FAQPage JSON-LD) */}
+        {faqs.length > 0 && (
+          <div className="bg-white rounded-xl p-3.5 sm:p-4 border border-[#d6e2d4] shadow-xs space-y-3">
+            <h2 className="text-xs font-bold tracking-wider uppercase text-[#2D6A4F] flex items-center gap-1.5">
+              <Info size={13} className="text-[#2D6A4F]" /> Frequently Asked Questions
+            </h2>
+            <div className="space-y-2.5">
+              {faqs.map((faq) => (
+                <div
+                  key={faq.question}
+                  className="rounded-xl border border-[#e0e9df] bg-[#f8faf7] p-3 space-y-1"
+                >
+                  <h3 className="text-xs font-bold text-[#142e1b]">
+                    {faq.question}
+                  </h3>
+                  <p className="text-xs text-[#3d5343] leading-relaxed">
+                    {faq.answer}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ── 7. REVIEWS & RATINGS SECTION (Loaded on Scroll) ── */}

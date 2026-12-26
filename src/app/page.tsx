@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Visit Kokan — Discover the Konkan Coast",
   description:
     "Explore pristine beaches, lush forests, ancient forts and rich Konkani culture. Book treks, homestays and local experiences on the Konkan coast.",
+  alternates: { canonical: "/" },
   openGraph: {
     images: ["/images/og-default.jpg"],
   },
