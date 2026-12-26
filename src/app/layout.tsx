@@ -2,15 +2,14 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, Playfair_Display } from 'next/font/google'
 import { GoogleAnalytics } from '@next/third-parties/google'
 import dynamic from 'next/dynamic'
+import Script from 'next/script'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
 import {SavedProvider} from "@/components/SavedPlaces"
 import { CartProvider } from '@/context/CartContext'
+import PwaRegistrar from '@/components/pwa/PwaRegistrar'
 
 const AIChatWidget = dynamic(() => import('@/components/ai/AIChatWidget'), {
-  ssr: false,
-})
-const PwaRegistrar = dynamic(() => import('@/components/pwa/PwaRegistrar'), {
   ssr: false,
 })
 
@@ -77,7 +76,13 @@ export default function RootLayout({
           </CartProvider>
         </AuthProvider>
         {gaMeasurementId && <GoogleAnalytics gaId={gaMeasurementId} />}
-       
+        <Script
+          id="vk-sw-register"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `if('serviceWorker' in navigator){navigator.serviceWorker.register('/travel-sw.js').catch(function(){});}`,
+          }}
+        />
       </body>
     </html>
   )

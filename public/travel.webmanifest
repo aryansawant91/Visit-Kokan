@@ -43,5 +43,21 @@
       "url": "/trip-planner",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
+  ],
+  "screenshots": [
+    {
+      "src": "/images/banners/monsoon-treks.jpg",
+      "sizes": "1376x768",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Explore Sahyadri & Konkan Monsoon Treks"
+    },
+    {
+      "src": "/images/banners/coastal-getaways.jpg",
+      "sizes": "1376x768",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Discover Konkan Beaches & Homestays"
+    }
   ]
 }
