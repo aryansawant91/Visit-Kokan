@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter, Playfair_Display } from 'next/font/google'
 import { GoogleAnalytics } from '@next/third-parties/google'
 import dynamic from 'next/dynamic'
@@ -8,6 +8,9 @@ import {SavedProvider} from "@/components/SavedPlaces"
 import { CartProvider } from '@/context/CartContext'
 
 const AIChatWidget = dynamic(() => import('@/components/ai/AIChatWidget'), {
+  ssr: false,
+})
+const PwaRegistrar = dynamic(() => import('@/components/pwa/PwaRegistrar'), {
   ssr: false,
 })
 
@@ -21,6 +24,12 @@ const playfair = Playfair_Display({
   variable: '--font-playfair',
 })
 
+export const viewport: Viewport = {
+  themeColor: '#2D6A4F',
+  width: 'device-width',
+  initialScale: 1,
+}
+
 export const metadata: Metadata = {
   manifest: '/travel.webmanifest',
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://visitkokan.in'),
@@ -31,6 +40,15 @@ export const metadata: Metadata = {
   description:
     'Explore the pristine beaches, lush forests, and rich culture of the Konkan coast. Book treks, homestays, and local experiences.',
   keywords: ['Kokan', 'Konkan', 'Maharashtra tourism', 'Konkan travel', 'beaches', 'treks'],
+  icons: {
+    icon: '/icons/icon-192.png',
+    apple: '/icons/icon-192.png',
+  },
+  appleWebApp: {
+    capable: true,
+    title: 'Visit Kokan',
+    statusBarStyle: 'default',
+  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
@@ -51,7 +69,11 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           <CartProvider>
-            <SavedProvider>{children}<AIChatWidget /></SavedProvider>
+            <SavedProvider>
+              {children}
+              <AIChatWidget />
+              <PwaRegistrar />
+            </SavedProvider>
           </CartProvider>
         </AuthProvider>
         {gaMeasurementId && <GoogleAnalytics gaId={gaMeasurementId} />}
