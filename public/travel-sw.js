@@ -10,6 +10,18 @@ self.addEventListener("activate", event => event.waitUntil((async () => {
   }
   await self.clients.claim();
 })()));
+self.addEventListener("push", event => {
+  const data = event.data ? event.data.json() : {};
+  const title = data.title || "Visit Kokan";
+  const body = data.body || "New updates from Visit Kokan.";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+    })
+  );
+});
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil(self.clients.openWindow("/my-trips"));
